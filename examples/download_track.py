@@ -1,37 +1,53 @@
+import asyncio
 from pathlib import Path
 
-from tiddl.core.metadata import add_track_metadata
-from tiddl.core.types import TrackQuality
-from tiddl.core.utils import get_track_stream_data
+from examples.fetch_api import tiddl
+from tiddl.core.models.downloader import (
+    DownloadOptions,
+    ItemPipelineOptions,
+    PlanOptions,
+)
+from tiddl.core.models.tidal.resources import TidalResource
 
-# we reuse Tidal API from another example
-from .fetch_api import api
+# run from the repository root: python -m examples.download_track
 
 # Congratulations by Post Malone
-TRACK_ID = 77662595
-QUALITY: TrackQuality = "LOSSLESS"
+TRACK = TidalResource.from_string("track/77662595")
+DOWNLOAD_PATH = Path.cwd() / "downloads"
+
+
+async def main() -> None:
+    try:
+        await tiddl.download(
+            [TRACK],
+            download_options=DownloadOptions(
+                threads_count=4,
+                track_quality="lossless",
+                video_quality="fhd",
+                videos_filter="none",
+                skip_existing=True,
+                download_path=DOWNLOAD_PATH,
+                scan_path=DOWNLOAD_PATH,
+            ),
+            plan_options=PlanOptions(
+                track_quality="lossless",
+                video_quality="fhd",
+                videos_filter="none",
+                singles_filter="none",
+                download_path=DOWNLOAD_PATH,
+            ),
+            pipeline_options=ItemPipelineOptions(
+                metadata_enable=True,
+                metadata_lyrics=False,
+                metadata_cover=False,
+                write_lrc_file=False,
+                update_mtime=False,
+                rewrite_metadata=False,
+            ),
+        )
+    finally:
+        await tiddl.aclose()
+
 
 if __name__ == "__main__":
-    # fetch track_stream
-    track_stream = api.get_track_stream(TRACK_ID, QUALITY)
-
-    # download bytes to stream_data and get the file extension
-    stream_data, file_extension = get_track_stream_data(track_stream)
-
-    filename = f"{TRACK_ID}_{track_stream.audioQuality}"
-
-    # get file path that is located at our current directory
-    # with filename: TRACK_ID_QUALITY.EXTENSION
-    track_path = Path(filename).with_suffix(file_extension)
-
-    # write data from the track_stream to our file
-    track_path.write_bytes(stream_data)
-
-    # fetch some informations about our track like title etc.
-    track = api.get_track(TRACK_ID)
-
-    # add the metadata to our saved file.
-    # note that not every data is added such as cover or lyrics.
-    add_track_metadata(track_path, track)
-
-    # Congratulations if it works on your machine
+    asyncio.run(main())
