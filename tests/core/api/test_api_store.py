@@ -1,8 +1,12 @@
+import getpass
+import logging
 import os
 import stat
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 from tiddl.core.api.store import FileAuthStore, MemoryAuthStore
 from tiddl.core.constants import FILE_WRITE_MODE
@@ -27,11 +31,62 @@ def test_file_store_missing_file_is_empty(tmp_path: Path):
     assert FileAuthStore(tmp_path / "auth.json").load() == AuthData()
 
 
-def test_file_store_invalid_file_is_removed(tmp_path: Path):
+def test_file_store_invalid_file_is_moved_aside(tmp_path: Path, caplog):
     file = tmp_path / "auth.json"
-    file.write_text('{"expires_at": "nope"}')
-    assert FileAuthStore(file).load() == AuthData()
+    content = '{"expires_at": "nope"}'
+    file.write_text(content)
+
+    with caplog.at_level(logging.WARNING):
+        assert FileAuthStore(file).load() == AuthData()
+
+    corrupt = tmp_path / "auth.json.corrupt"
     assert not file.exists()
+    assert corrupt.read_text() == content
+    assert "invalid" in caplog.text
+
+
+def test_save_survives_permission_hardening_failure(tmp_path: Path, mocker, caplog):
+    file = tmp_path / "auth.json"
+    store = FileAuthStore(file)
+    mocker.patch("tiddl.core.api.store.sys.platform", "win32")
+    mocker.patch("subprocess.run", side_effect=OSError("icacls unavailable"))
+
+    with caplog.at_level(logging.WARNING):
+        store.save(AUTH)
+
+    assert store.load() == AUTH
+    assert "could not restrict permissions" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "error", [OSError("icacls unavailable"), subprocess.CalledProcessError(1, "icacls")]
+)
+def test_windows_owner_only_failure_is_logged(tmp_path: Path, mocker, caplog, error):
+    store = FileAuthStore(tmp_path / "auth.json")
+    store.path.touch()
+    mocker.patch("subprocess.run", side_effect=error)
+
+    with caplog.at_level(logging.WARNING):
+        store._set_windows_owner_only()
+
+    assert "could not restrict permissions" in caplog.text
+
+
+def test_windows_owner_only_grants_current_user(tmp_path: Path, mocker):
+    store = FileAuthStore(tmp_path / "auth.json")
+    store.path.touch()
+    mocker.patch("tiddl.core.api.store.getpass.getuser", return_value="alice")
+    run = mocker.patch("subprocess.run")
+
+    store._set_windows_owner_only()
+
+    assert run.call_args.args[0] == [
+        "icacls",
+        str(store.path),
+        "/inheritance:r",
+        "/grant:r",
+        "alice:(R,W)",
+    ]
 
 
 def test_memory_store_copies():
@@ -71,7 +126,7 @@ def _assert_windows_owner_only(file: Path):
     output = result.stdout.lower()
     # Verify the current user has Full/Read/Write access
     # (Adjust this string matching based on how you implement the ACLs in save())
-    username = os.getlogin().lower()
+    username = getpass.getuser().lower()
     assert username in output, f"Owner {username} not found in ACLs"
     # Verify "Everyone" and "Users" groups DO NOT have access
     assert "everyone:(f)" not in output and "everyone:(r)" not in output

@@ -1,3 +1,4 @@
+import getpass
 import os
 import stat
 import sys
@@ -34,7 +35,14 @@ class FileAuthStore:
         try:
             return AuthData.model_validate_json(self.path.read_text(encoding="utf-8"))
         except ValidationError:
-            self.path.unlink(missing_ok=True)
+            corrupt_path = self.path.with_name(f"{self.path.name}.corrupt")
+            log.warning(
+                f"auth file '{self.path}' is invalid, moving it to '{corrupt_path}'"
+            )
+            try:
+                self.path.replace(corrupt_path)
+            except OSError as replace_error:
+                log.warning(f"could not move invalid auth file: {replace_error}")
             return AuthData()
 
     def save(self, auth_data: AuthData) -> None:
@@ -54,25 +62,28 @@ class FileAuthStore:
             if current_mode != FILE_WRITE_MODE:
                 self.path.chmod(FILE_WRITE_MODE)
 
-    def _set_windows_owner_only(self):
+    def _set_windows_owner_only(self) -> None:
         """Restricts file access to the current user on Windows using icacls."""
         import subprocess  # nosec B404
 
         # Remove inherited permissions and grant full control only to the current user
         # Note: This requires the icacls command available in Windows
-        username = os.getlogin()
-        subprocess.run(  # nosec B607, B603
-            [
-                "icacls",
-                str(self.path),
-                "/inheritance:r",
-                "/grant:r",
-                f"{username}:(R,W)",
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        username = getpass.getuser()
+        try:
+            subprocess.run(  # nosec B607, B603
+                [
+                    "icacls",
+                    str(self.path),
+                    "/inheritance:r",
+                    "/grant:r",
+                    f"{username}:(R,W)",
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.CalledProcessError) as e:
+            log.warning(f"could not restrict permissions of '{self.path}': {e}")
 
 
 class MemoryAuthStore:
