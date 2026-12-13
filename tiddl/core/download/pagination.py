@@ -1,9 +1,11 @@
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 from tiddl.core.models.tidal.items import Items
 
 
-def paginate[P: Items](fetch: Callable[[int], P]) -> Iterator[P]:
+async def paginate[P: Items](
+    fetch: Callable[[int], Awaitable[P]],
+) -> AsyncIterator[P]:
     """
     Yield pages from `fetch(offset)` until `totalNumberOfItems` is reached.
 
@@ -14,7 +16,7 @@ def paginate[P: Items](fetch: Callable[[int], P]) -> Iterator[P]:
     offset = 0
 
     while True:
-        page = fetch(offset)
+        page = await fetch(offset)
 
         yield page
 

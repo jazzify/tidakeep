@@ -1,3 +1,4 @@
+import asyncio
 import os
 from logging import getLogger
 from pathlib import Path
@@ -53,24 +54,36 @@ class ItemPipeline:
         ):
             if track_metadata is None:
                 track_metadata = ItemMetadata()
-            self._tag(item, download_path, track_metadata)
+            lyrics = await self._lyrics(item)
+            await asyncio.to_thread(
+                self._tag, item, download_path, track_metadata, lyrics
+            )
         if download_path and self.options.update_mtime:
             os.utime(download_path, None)
         return download_path, item
 
-    def _tag(self, item: Track | Video, path: Path, metadata: ItemMetadata) -> None:
+    async def _lyrics(self, item: Track | Video) -> str:
+        if not isinstance(item, Track):
+            return ""
+        if not (self.options.metadata_lyrics or self.options.write_lrc_file):
+            return ""
+        try:
+            return (await self.api.get_track_lyrics(item.id)).subtitles
+        except ApiError as e:
+            log.error(e)
+            return ""
+
+    def _tag(
+        self, item: Track | Video, path: Path, metadata: ItemMetadata, lyrics: str
+    ) -> None:
         if isinstance(item, Track):
-            self._tag_track(item, path, metadata)
+            self._tag_track(item, path, metadata, lyrics)
         else:
             add_video_metadata(path=path, video=item)
 
-    def _tag_track(self, item: Track, path: Path, metadata: ItemMetadata) -> None:
-        lyrics = ""
-        if self.options.metadata_lyrics or self.options.write_lrc_file:
-            try:
-                lyrics = self.api.get_track_lyrics(item.id).subtitles
-            except ApiError as e:
-                log.error(e)
+    def _tag_track(
+        self, item: Track, path: Path, metadata: ItemMetadata, lyrics: str
+    ) -> None:
         if self.options.write_lrc_file:
             write_lrc_file(track=item, lyrics=lyrics, file_path=path)
         if not metadata.cover and item.album.cover and self.options.metadata_cover:

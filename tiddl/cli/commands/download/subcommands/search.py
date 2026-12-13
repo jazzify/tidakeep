@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated
 
 import typer
@@ -17,6 +18,14 @@ from tiddl.core.models.tidal.items import (
 from tiddl.core.models.tidal.resources import TidalResource
 
 search_subcommand = typer.Typer()
+
+
+async def _fetch_search(query: str) -> Search:
+    tiddl = get_authenticated_tiddl()
+    try:
+        return await tiddl.api.get_search(query=query)
+    finally:
+        await tiddl.aclose()
 
 
 @search_subcommand.command(
@@ -56,7 +65,7 @@ def search(
     By default, it searches for all resource types. You can specify which resource types to search for using the `--type` option.
     """
 
-    results: Search = get_authenticated_tiddl().api.get_search(query=query)
+    results: Search = asyncio.run(_fetch_search(query))
     table = _prepare_table(query)
     tidal_resources: list[TidalResource] = []
 

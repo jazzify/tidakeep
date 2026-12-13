@@ -1,5 +1,3 @@
-from requests_cache import DO_NOT_CACHE, EXPIRE_IMMEDIATELY
-
 from tiddl.core.models.tidal.items import (
     Album,
     AlbumItems,
@@ -25,6 +23,8 @@ from tiddl.core.models.tidal.review import AlbumReview
 from tiddl.core.types import ID, ArtistAlbumsFilter, StreamVideoQuality, TrackQuality
 
 from .client import TidalClient
+
+METADATA_CACHE_TTL = 3600
 
 
 class Limits:
@@ -56,18 +56,18 @@ class TidalAPI:
         self.user_id = user_id
         self.country_code = country_code
 
-    def get_album(self, album_id: ID):
-        return self.client.fetch(
+    async def get_album(self, album_id: ID) -> Album:
+        return await self.client.fetch(
             Album,
             f"albums/{album_id}",
             {"countryCode": self.country_code},
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_album_items(
+    async def get_album_items(
         self, album_id: ID, limit: int = Limits.ALBUM_ITEMS, offset: int = 0
-    ):
-        return self.client.fetch(
+    ) -> AlbumItems:
+        return await self.client.fetch(
             AlbumItems,
             f"albums/{album_id}/items",
             {
@@ -75,13 +75,13 @@ class TidalAPI:
                 "limit": min(limit, Limits.ALBUM_ITEMS_MAX),
                 "offset": offset,
             },
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_album_items_credits(
+    async def get_album_items_credits(
         self, album_id: ID, limit: int = Limits.ALBUM_ITEMS, offset: int = 0
-    ):
-        return self.client.fetch(
+    ) -> AlbumItemsCredits:
+        return await self.client.fetch(
             AlbumItemsCredits,
             f"albums/{album_id}/items/credits",
             {
@@ -89,32 +89,32 @@ class TidalAPI:
                 "limit": min(limit, Limits.ALBUM_ITEMS_MAX),
                 "offset": offset,
             },
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_album_review(self, album_id: ID):
-        return self.client.fetch(
+    async def get_album_review(self, album_id: ID) -> AlbumReview:
+        return await self.client.fetch(
             AlbumReview,
             f"albums/{album_id}/review",
             {"countryCode": self.country_code},
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_artist(self, artist_id: ID):
-        return self.client.fetch(
+    async def get_artist(self, artist_id: ID) -> Artist:
+        return await self.client.fetch(
             Artist,
             f"artists/{artist_id}",
             {"countryCode": self.country_code},
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_artist_videos(
+    async def get_artist_videos(
         self,
         artist_id: ID,
         limit: int = Limits.ARTIST_VIDEOS,
         offset: int = 0,
-    ):
-        return self.client.fetch(
+    ) -> ArtistVideosItems:
+        return await self.client.fetch(
             ArtistVideosItems,
             f"artists/{artist_id}/videos",
             {
@@ -122,17 +122,17 @@ class TidalAPI:
                 "limit": limit,
                 "offset": offset,
             },
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_artist_albums(
+    async def get_artist_albums(
         self,
         artist_id: ID,
         limit: int = Limits.ARTIST_ALBUMS,
         offset: int = 0,
         filter: ArtistAlbumsFilter = "ALBUMS",
-    ):
-        return self.client.fetch(
+    ) -> ArtistAlbumsItems:
+        return await self.client.fetch(
             ArtistAlbumsItems,
             f"artists/{artist_id}/albums",
             {
@@ -141,16 +141,16 @@ class TidalAPI:
                 "offset": offset,
                 "filter": filter,
             },
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_mix_items(
+    async def get_mix_items(
         self,
         mix_id: str,
         limit: int = Limits.MIX_ITEMS,
         offset: int = 0,
-    ):
-        return self.client.fetch(
+    ) -> MixItems:
+        return await self.client.fetch(
             MixItems,
             f"mixes/{mix_id}/items",
             {
@@ -158,29 +158,27 @@ class TidalAPI:
                 "limit": min(limit, Limits.MIX_ITEMS_MAX),
                 "offset": offset,
             },
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_favorites(self) -> Favorites:
-        return self.client.fetch(
+    async def get_favorites(self) -> Favorites:
+        return await self.client.fetch(
             Favorites,
             f"users/{self.user_id}/favorites/ids",
             {"countryCode": self.country_code},
-            expire_after=EXPIRE_IMMEDIATELY,
         )
 
-    def get_playlist(self, playlist_uuid: str):
-        return self.client.fetch(
+    async def get_playlist(self, playlist_uuid: str) -> Playlist:
+        return await self.client.fetch(
             Playlist,
             f"playlists/{playlist_uuid}",
             {"countryCode": self.country_code},
-            expire_after=EXPIRE_IMMEDIATELY,
         )
 
-    def get_playlist_items(
+    async def get_playlist_items(
         self, playlist_uuid: str, limit: int = Limits.PLAYLIST_ITEMS, offset: int = 0
-    ):
-        return self.client.fetch(
+    ) -> PlaylistItems:
+        return await self.client.fetch(
             PlaylistItems,
             f"playlists/{playlist_uuid}/items",
             {
@@ -188,38 +186,38 @@ class TidalAPI:
                 "limit": min(limit, Limits.PLAYLIST_ITEMS_MAX),
                 "offset": offset,
             },
-            expire_after=EXPIRE_IMMEDIATELY,
         )
 
-    def get_search(self, query: str) -> Search:
-        return self.client.fetch(
+    async def get_search(self, query: str) -> Search:
+        return await self.client.fetch(
             Search,
             "search",
             {"countryCode": self.country_code, "query": query},
-            expire_after=DO_NOT_CACHE,
         )
 
-    def get_session(self):
-        return self.client.fetch(SessionResponse, "sessions", expire_after=DO_NOT_CACHE)
+    async def get_session(self) -> SessionResponse:
+        return await self.client.fetch(SessionResponse, "sessions")
 
-    def get_track_lyrics(self, track_id: ID):
-        return self.client.fetch(
+    async def get_track_lyrics(self, track_id: ID) -> TrackLyrics:
+        return await self.client.fetch(
             TrackLyrics,
             f"tracks/{track_id}/lyrics",
             {"countryCode": self.country_code},
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_track(self, track_id: ID):
-        return self.client.fetch(
+    async def get_track(self, track_id: ID) -> Track:
+        return await self.client.fetch(
             Track,
             f"tracks/{track_id}",
             {"countryCode": self.country_code},
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_track_stream(self, track_id: ID, quality: TrackQuality):
-        return self.client.fetch(
+    async def get_track_stream(
+        self, track_id: ID, quality: TrackQuality
+    ) -> TrackStream:
+        return await self.client.fetch(
             TrackStream,
             f"tracks/{track_id}/playbackinfopostpaywall",
             {
@@ -227,19 +225,20 @@ class TidalAPI:
                 "playbackmode": "STREAM",
                 "assetpresentation": "FULL",
             },
-            expire_after=DO_NOT_CACHE,
         )
 
-    def get_video(self, video_id: ID):
-        return self.client.fetch(
+    async def get_video(self, video_id: ID) -> Video:
+        return await self.client.fetch(
             Video,
             f"videos/{video_id}",
             {"countryCode": self.country_code},
-            expire_after=3600,
+            cache_ttl=METADATA_CACHE_TTL,
         )
 
-    def get_video_stream(self, video_id: ID, quality: StreamVideoQuality):
-        return self.client.fetch(
+    async def get_video_stream(
+        self, video_id: ID, quality: StreamVideoQuality
+    ) -> VideoStream:
+        return await self.client.fetch(
             VideoStream,
             f"videos/{video_id}/playbackinfopostpaywall",
             {
@@ -247,5 +246,4 @@ class TidalAPI:
                 "playbackmode": "STREAM",
                 "assetpresentation": "FULL",
             },
-            expire_after=DO_NOT_CACHE,
         )

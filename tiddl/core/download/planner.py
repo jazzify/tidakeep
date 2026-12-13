@@ -32,7 +32,7 @@ class ResourcePlanner:
     """
     Turns a Tidal resource into plans: what to download and where to put it.
 
-    Talks to the API (blocking calls) but never downloads or prints anything.
+    Talks to the API but never downloads or prints anything.
     """
 
     def __init__(
@@ -47,21 +47,21 @@ class ResourcePlanner:
         self.options = options
         self.on_error = on_error
 
-    def plan(self, resource: TidalResource) -> list[ResourcePlan]:
+    async def plan(self, resource: TidalResource) -> list[ResourcePlan]:
         match resource.type:
             case "track":
-                return [self._track(resource)]
+                return [await self._track(resource)]
             case "video":
-                return [self._video(resource)]
+                return [await self._video(resource)]
             case "album":
-                album = self.api.get_album(album_id=resource.id)
-                return [self._album(album)]
+                album = await self.api.get_album(album_id=resource.id)
+                return [await self._album(album)]
             case "mix":
-                return [self._mix(resource)]
+                return [await self._mix(resource)]
             case "playlist":
-                return [self._playlist(resource)]
+                return [await self._playlist(resource)]
             case "artist":
-                return self._artist(resource)
+                return await self._artist(resource)
             case _:
                 raise ValueError(f"Unsupported resource type: {resource.type}")
 
@@ -72,11 +72,11 @@ class ResourcePlanner:
             self.options.video_quality,
         )
 
-    def _track(self, resource: TidalResource) -> ResourcePlan:
+    async def _track(self, resource: TidalResource) -> ResourcePlan:
         config = self.config
 
-        track = self.api.get_track(resource.id)
-        album = self.api.get_album(track.album.id)
+        track = await self.api.get_track(resource.id)
+        album = await self.api.get_album(track.album.id)
 
         cover: Cover | None = None
         save_cover = ("track" in config.cover.allowed) and config.cover.save
@@ -117,12 +117,12 @@ class ResourcePlanner:
             )
         return plan
 
-    def _video(self, resource: TidalResource) -> ResourcePlan:
-        video = self.api.get_video(resource.id)
+    async def _video(self, resource: TidalResource) -> ResourcePlan:
+        video = await self.api.get_video(resource.id)
         template = self.options.template or self.config.templates.video
 
         if "{album" in template and video.album and video.album.id is not None:
-            album = self.api.get_album(video.album.id)
+            album = await self.api.get_album(video.album.id)
         else:
             album = None
 
@@ -140,7 +140,7 @@ class ResourcePlanner:
             ]
         )
 
-    def _album(self, album: Album, label: str | None = None) -> ResourcePlan:
+    async def _album(self, album: Album, label: str | None = None) -> ResourcePlan:
         config = self.config
 
         cover: Cover | None = None
@@ -153,8 +153,8 @@ class ResourcePlanner:
 
         if config.metadata.album_review:
             try:
-                album_review = self.api.get_album_review(
-                    album_id=album.id
+                album_review = (
+                    await self.api.get_album_review(album_id=album.id)
                 ).normalized_text()
             except ApiError as e:
                 log.error(e)
@@ -162,7 +162,7 @@ class ResourcePlanner:
         template = self.options.template or config.templates.album
         items: list[WorkItem] = []
 
-        for album_items in paginate(
+        async for album_items in paginate(
             lambda offset: self.api.get_album_items_credits(
                 album_id=album.id, offset=offset
             )
@@ -218,18 +218,18 @@ class ResourcePlanner:
 
         return plan
 
-    def _mix(self, resource: TidalResource) -> ResourcePlan:
+    async def _mix(self, resource: TidalResource) -> ResourcePlan:
         config = self.config
         template = self.options.template or config.templates.mix
         items: list[WorkItem] = []
 
-        for mix_items in paginate(
+        async for mix_items in paginate(
             lambda offset: self.api.get_mix_items(resource.id, offset=offset)
         ):
             for mix_item in mix_items.items:
                 try:
                     if "{album" in template:
-                        album = self.api.get_album(mix_item.item.album.id)
+                        album = await self.api.get_album(mix_item.item.album.id)
                     else:
                         album = None
 
@@ -260,14 +260,14 @@ class ResourcePlanner:
             ),
         )
 
-    def _playlist(self, resource: TidalResource) -> ResourcePlan:
+    async def _playlist(self, resource: TidalResource) -> ResourcePlan:
         config = self.config
         template = self.options.template or config.templates.playlist
         items: list[WorkItem] = []
         playlist_index = 0
-        playlist = self.api.get_playlist(playlist_uuid=resource.id)
+        playlist = await self.api.get_playlist(playlist_uuid=resource.id)
 
-        for playlist_items in paginate(
+        async for playlist_items in paginate(
             lambda offset: self.api.get_playlist_items(
                 playlist_uuid=resource.id, offset=offset
             )
@@ -276,8 +276,12 @@ class ResourcePlanner:
                 playlist_index += 1
 
                 try:
-                    if "{album" in template:
-                        album = self.api.get_album(playlist_item.item.album.id)
+                    if (
+                        "{album" in template
+                        and playlist_item.item.album
+                        and playlist_item.item.album.id is not None
+                    ):
+                        album = await self.api.get_album(playlist_item.item.album.id)
                     else:
                         album = None
 
@@ -328,20 +332,24 @@ class ResourcePlanner:
 
         return plan
 
-    def _artist(self, resource: TidalResource) -> list[ResourcePlan]:
+    async def _artist(self, resource: TidalResource) -> list[ResourcePlan]:
         plans: list[ResourcePlan] = []
 
-        def plan_videos() -> None:
+        async def plan_videos() -> None:
             template = self.options.template or self.config.templates.video
             items: list[WorkItem] = []
 
-            for artist_videos in paginate(
+            async for artist_videos in paginate(
                 lambda offset: self.api.get_artist_videos(resource.id, offset=offset)
             ):
                 for video in artist_videos.items:
                     try:
-                        if "{album" in template and video.album:
-                            album = self.api.get_album(video.album.id)
+                        if (
+                            "{album" in template
+                            and video.album
+                            and video.album.id is not None
+                        ):
+                            album = await self.api.get_album(video.album.id)
                         else:
                             album = None
 
@@ -368,8 +376,8 @@ class ResourcePlanner:
             if items:
                 plans.append(ResourcePlan(items=items))
 
-        def plan_albums(singles: bool) -> None:
-            for artist_albums in paginate(
+        async def plan_albums(singles: bool) -> None:
+            async for artist_albums in paginate(
                 lambda offset: self.api.get_artist_albums(
                     artist_id=resource.id,
                     offset=offset,
@@ -380,19 +388,19 @@ class ResourcePlanner:
                     label = f"Album: {album.title}, ID: {album.id}"
 
                     try:
-                        plans.append(self._album(album, label=label))
+                        plans.append(await self._album(album, label=label))
                     except Exception as e:  # noqa: BLE001
                         self.on_error(PlanError(PlanErrorKind.ITEM, e, label))
 
         if self.options.videos_filter != "none":
-            plan_videos()
+            await plan_videos()
 
         if self.options.videos_filter != "only":
             if self.options.singles_filter == "include":
                 # two different requests: regular albums, then EPs and singles
-                plan_albums(False)
-                plan_albums(True)
+                await plan_albums(False)
+                await plan_albums(True)
             else:
-                plan_albums(self.options.singles_filter == "only")
+                await plan_albums(self.options.singles_filter == "only")
 
         return plans

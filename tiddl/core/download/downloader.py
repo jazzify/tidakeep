@@ -62,9 +62,9 @@ class Downloader:
         self.reporter.on_skip(result)
         return result
 
-    def _plan_track(self, item: Track, filename: Path) -> _Plan | DownloadResult:
+    async def _plan_track(self, item: Track, filename: Path) -> _Plan | DownloadResult:
         try:
-            stream = self.api.get_track_stream(
+            stream = await self.api.get_track_stream(
                 track_id=item.id, quality=self.track_quality
             )
             log.debug(f"{stream.trackId=}, {stream.audioQuality=}, {stream.audioMode=}")
@@ -77,7 +77,7 @@ class Downloader:
         except ApiError as e:
             log.error(f"{item.id=} {e=}")
             return self._skipped(DownloadStatus.FAILED, item, reason=e.user_message)
-        urls, _ = parse_track_stream(stream)
+        urls, _ = await asyncio.to_thread(parse_track_stream, stream)
         path = self._get_path(self.options.download_path, filename)
         if (
             stream.audioQuality in ["HI_RES_LOSSLESS", "LOSSLESS"]
@@ -86,9 +86,11 @@ class Downloader:
             return _Plan(stream, urls, path, extract_flac=True)
         return _Plan(stream, urls, path.with_suffix(".m4a"))
 
-    def _plan_video(self, item: Video, filename: Path) -> _Plan:
-        stream = self.api.get_video_stream(video_id=item.id, quality=self.video_quality)
-        urls = parse_video_stream(stream)
+    async def _plan_video(self, item: Video, filename: Path) -> _Plan:
+        stream = await self.api.get_video_stream(
+            video_id=item.id, quality=self.video_quality
+        )
+        urls = await asyncio.to_thread(parse_video_stream, stream)
         path = self._get_path(self.options.download_path, filename).with_suffix(".ts")
         return _Plan(stream, urls, path)
 
@@ -122,9 +124,9 @@ class Downloader:
             )
         async with self.semaphore:
             if isinstance(item, Track):
-                plan = self._plan_track(item, filename)
+                plan = await self._plan_track(item, filename)
             else:
-                plan = self._plan_video(item, filename)
+                plan = await self._plan_video(item, filename)
 
             if isinstance(plan, DownloadResult):
                 return plan
@@ -140,9 +142,11 @@ class Downloader:
             download_path = plan.path
             try:
                 if isinstance(item, Track) and plan.extract_flac:
-                    download_path = extract_flac(download_path)
+                    download_path = await asyncio.to_thread(extract_flac, download_path)
                 elif isinstance(item, Video):
-                    download_path = convert_to_mp4(download_path)
+                    download_path = await asyncio.to_thread(
+                        convert_to_mp4, download_path
+                    )
             except (FFmpegError, OSError) as exc:
                 log.error(f"{plan.extract_flac=}, {exc=}")
             result = DownloadResult(status=status, item=item, path=download_path)

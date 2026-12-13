@@ -25,6 +25,7 @@ def test_download_url_goes_through_tiddl(mocker: MockerFixture):
     tiddl = SimpleNamespace(
         auth=AuthService(MemoryAuthStore(logged_in), mocker.Mock()),
         download=mocker.AsyncMock(),
+        aclose=mocker.AsyncMock(),
     )
     init = mocker.patch("tiddl.cli.app.init_tiddl")
     mocker.patch("tiddl.cli.commands.auth.get_tiddl", return_value=tiddl)
@@ -53,6 +54,7 @@ def test_download_stops_when_not_logged_in(mocker: MockerFixture):
     tiddl = SimpleNamespace(
         auth=AuthService(MemoryAuthStore(), mocker.Mock()),
         download=mocker.AsyncMock(),
+        aclose=mocker.AsyncMock(),
     )
     mocker.patch("tiddl.cli.app.init_tiddl")
     mocker.patch("tiddl.cli.commands.auth.get_tiddl", return_value=tiddl)

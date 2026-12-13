@@ -1,8 +1,6 @@
 from collections.abc import Iterable
 from pathlib import Path
 
-from requests_cache import StrOrPath
-
 from tiddl.core.api import AuthService, FileAuthStore, TidalAPI, create_api
 from tiddl.core.constants import AUTH_FILENAME
 from tiddl.core.download.downloader import Downloader
@@ -37,14 +35,14 @@ class Tiddl:
 
         tiddl = Tiddl.from_dir(Path.home() / ".tiddl")
         tiddl.auth.require()                  # raises AuthRequiredError
-        album = tiddl.api.get_album(123)      # the whole `TidalAPI`
+        album = await tiddl.api.get_album(123)  # the whole `TidalAPI`
         await tiddl.download(resources, ...)
     """
 
     def __init__(
         self,
         auth: AuthService,
-        cache_path: StrOrPath,
+        cache_path: Path | str,
         config: Config | None = None,
         omit_cache: bool = False,
         debug_path: Path | None = None,
@@ -93,6 +91,11 @@ class Tiddl:
             )
 
         return self._api
+
+    async def aclose(self) -> None:
+        """Release the API client resources (session, cache) if created."""
+        if self._api is not None:
+            await self._api.client.aclose()
 
     async def download(
         self,

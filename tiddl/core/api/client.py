@@ -1,133 +1,152 @@
+import asyncio
 import json
 from collections.abc import Callable
 from logging import getLogger
 from pathlib import Path
-from time import sleep
-from typing import Any, Optional
+from typing import Any
 
-from requests.exceptions import JSONDecodeError
-from requests.structures import CaseInsensitiveDict
-from requests_cache import (
-    NEVER_EXPIRE,
-    CachedSession,
-    StrOrPath,
-)
+import aiohttp
 
+from tiddl.core.api.cache import HttpCache
 from tiddl.core.constants import API_URL, MAX_RETRIES, RETRY_DELAY
 from tiddl.core.exceptions import ApiError
 from tiddl.core.types import T
 
 log = getLogger(__name__)
 
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30.0)
 
-# TODO add token expiry check
-# maybe refactor to aiohttp.ClientSession
+
 class TidalClient:
-    _token: str
-    debug_path: Path | None
-    session: CachedSession
-    on_token_expiry: Optional[Callable[[], str | None]]
-
     def __init__(
         self,
         token: str,
-        cache_name: StrOrPath,
+        cache_path: Path | str,
+        on_token_expiry: Callable[[], str],
         omit_cache: bool = False,
         debug_path: Path | None = None,
-        on_token_expiry: Optional[Callable[[], str | None]] = None,
     ) -> None:
         self.on_token_expiry = on_token_expiry
         self.debug_path = debug_path
-        self.session = CachedSession(
-            cache_name=cache_name, always_revalidate=omit_cache
-        )
-        cid = CaseInsensitiveDict()
-        cid["Authorization"] = f"Bearer {token}"
-        cid["Accept"] = "application/json"
-        self.session.headers = cid
         self._token = token
+        self._cache = HttpCache(cache_path, omit=omit_cache)
+        self._session: aiohttp.ClientSession | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._refresh_lock = asyncio.Lock()
 
     @property
-    def token(self):
+    def token(self) -> str:
         return self._token
 
     @token.setter
-    def token(self, token: str):
+    def token(self, token: str) -> None:
         self._token = token
-        self.session.headers.update(
-            {
-                "Authorization": f"Bearer {token}",
-            }
-        )
 
-    def fetch(
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self._token}",
+            "Accept": "application/json",
+        }
+
+    def _ensure_session(self) -> aiohttp.ClientSession:
+        """
+        Return the session of the running event loop, creating one if needed.
+
+        The session (and its refresh lock) belong to one loop; when the client
+        outlives an `asyncio.run` boundary a fresh pair is created.
+        """
+        loop = asyncio.get_running_loop()
+        if self._session is None or self._session.closed or self._loop is not loop:
+            if self._session is not None and not self._session.closed:
+                log.warning(
+                    "event loop changed, closing the previous session was skipped"
+                )
+            self._session = aiohttp.ClientSession(timeout=REQUEST_TIMEOUT)
+            self._loop = loop
+            self._refresh_lock = asyncio.Lock()
+        return self._session
+
+    async def _refresh_token(self) -> str | None:
+        """
+        Refresh the token once even when several requests hit 401 at the same
+        time: Tidal rotates refresh tokens, so parallel refreshes could
+        invalidate the stored auth data.
+        """
+        old_token = self._token
+        async with self._refresh_lock:
+            if self._token != old_token:
+                return self._token
+            token = await asyncio.to_thread(self.on_token_expiry)
+            if token:
+                self.token = token
+            return token
+
+    async def fetch(
         self,
         model: type[T],
         endpoint: str,
-        params: dict[str, Any] = {},
-        expire_after: int = NEVER_EXPIRE,
+        params: dict[str, Any] | None = None,
+        cache_ttl: int | None = None,
         _attempt: int = 1,
         _token_refreshed: bool = False,
     ) -> T:
         """
         Fetch data from the API endpoint
         and parse it into the given Pydantic model.
+
+        `cache_ttl` is the response cache lifetime in seconds;
+        `None` bypasses the cache entirely (no read, no write).
         """
+        url = f"{API_URL}/{endpoint}"
+        key = HttpCache.make_key(url, params)
+        cached = self._cache.load(key) if cache_ttl is not None else None
+        if cached is not None:
+            log.debug(f"{endpoint} {params} 'HIT' [200]")
+            return model.model_validate_json(cached)
 
-        res = self.session.get(
-            f"{API_URL}/{endpoint}", params=params, expire_after=expire_after
-        )
-
-        if res.status_code == 401 and self.on_token_expiry and not _token_refreshed:
-            token = self.on_token_expiry()
-
-            if token:
-                self.token = token
-
-                return self.fetch(
-                    model=model,
-                    endpoint=endpoint,
-                    params=params,
-                    expire_after=expire_after,
-                    _attempt=_attempt,
-                    _token_refreshed=True,
-                )
-
-        log.debug(
-            f"{endpoint} {params} '{'HIT' if res.from_cache else 'MISS'}' [{res.status_code}]",
-        )
-
+        log.debug(f"{endpoint} {params} 'MISS'")
+        session = self._ensure_session()
+        async with session.get(url, params=params, headers=self._headers()) as res:
+            status = res.status
+            if status == 401 and not _token_refreshed:
+                token = await self._refresh_token()
+                if token:
+                    return await self.fetch(
+                        model=model,
+                        endpoint=endpoint,
+                        params=params,
+                        cache_ttl=cache_ttl,
+                        _attempt=_attempt,
+                        _token_refreshed=True,
+                    )
+            body = await res.text()
         try:
-            data = res.json()
-        except JSONDecodeError as e:
+            data = json.loads(body)
+        except json.JSONDecodeError as e:
             if _attempt >= MAX_RETRIES:
                 log.error(f"JSON decode failed after {MAX_RETRIES} attempts: {e}")
                 raise ApiError(
-                    status=res.status_code,
+                    status=status,
                     subStatus="0",
                     userMessage="Response body does not contain valid json.",
                 )
-
             log.warning(f"JSON decode error, retrying {_attempt}/{MAX_RETRIES}")
-            sleep(RETRY_DELAY)
-
-            return self.fetch(
+            await asyncio.sleep(RETRY_DELAY)
+            return await self.fetch(
                 model=model,
                 endpoint=endpoint,
                 params=params,
-                expire_after=expire_after,
+                cache_ttl=cache_ttl,
                 _attempt=_attempt + 1,
                 _token_refreshed=_token_refreshed,
             )
-
         if self.debug_path:
             file = self.debug_path / f"{endpoint}.json"
             file.parent.mkdir(parents=True, exist_ok=True)
-
             file.write_text(
                 json.dumps(
                     {
-                        "status_code": res.status_code,
+                        "status_code": status,
                         "endpoint": endpoint,
                         "params": params,
                         "data": data,
@@ -135,9 +154,17 @@ class TidalClient:
                     indent=2,
                 )
             )
-
-        if res.status_code != 200:
+        if status != 200:
             log.error(f"{endpoint=}, {params=}, {data=}")
             raise ApiError(**data)
-
+        if cache_ttl is not None:
+            self._cache.save(key, body, cache_ttl)
         return model.model_validate(data)
+
+    async def aclose(self) -> None:
+        """Release the aiohttp session and the cache connection."""
+        if self._session is not None and not self._session.closed:
+            await self._session.close()
+        self._session = None
+        self._loop = None
+        self._cache.close()

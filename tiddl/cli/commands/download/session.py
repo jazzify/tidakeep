@@ -25,20 +25,23 @@ async def download_resources(
     rich_output = RichOutput(console)
     error_reporter = ErrorReporter(console, raise_errors)
 
-    with Live(
-        rich_output.group,
-        refresh_per_second=10,
-        console=console,
-        transient=True,
-    ):
-        await tiddl.download(
-            resources,
-            download_options=download_options,
-            plan_options=plan_options,
-            pipeline_options=pipeline_options,
-            reporter=rich_output,
-            on_plan_error=error_reporter.plan_error,
-            on_failure=error_reporter.failure,
-        )
+    try:
+        with Live(
+            rich_output.group,
+            refresh_per_second=10,
+            console=console,
+            transient=True,
+        ):
+            await tiddl.download(
+                resources,
+                download_options=download_options,
+                plan_options=plan_options,
+                pipeline_options=pipeline_options,
+                reporter=rich_output,
+                on_plan_error=error_reporter.plan_error,
+                on_failure=error_reporter.failure,
+            )
+    finally:
+        await tiddl.aclose()
 
     rich_output.show_stats()

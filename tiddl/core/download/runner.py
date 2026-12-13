@@ -41,7 +41,9 @@ async def run_plan(
         )
 
     if plan.cover:
-        plan.cover.cover.save_to_directory(path=plan.cover.directory)
+        await asyncio.to_thread(
+            plan.cover.cover.save_to_directory, path=plan.cover.directory
+        )
 
 
 class DownloadRunner:
@@ -66,7 +68,7 @@ class DownloadRunner:
 
     async def _run_resource(self, resource: TidalResource) -> None:
         try:
-            plans = self.planner.plan(resource)
+            plans = await self.planner.plan(resource)
             await asyncio.gather(*(self._run_plan(plan) for plan in plans))
         except Exception as e:  # noqa: BLE001
             self.on_error(e, str(resource))

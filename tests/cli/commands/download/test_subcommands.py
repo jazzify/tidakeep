@@ -11,7 +11,13 @@ from tiddl.core.models.tidal.resources import TidalResource
 @pytest.fixture
 def tiddl(mocker: MockerFixture):
     """A fake `Tiddl` that is returned to every subcommand."""
-    fake = SimpleNamespace(api=mocker.Mock())
+    fake = SimpleNamespace(
+        api=SimpleNamespace(
+            get_favorites=mocker.AsyncMock(),
+            get_search=mocker.AsyncMock(),
+        ),
+        aclose=mocker.AsyncMock(),
+    )
     for module in ("fav", "search"):
         mocker.patch(
             f"tiddl.cli.commands.download.subcommands.{module}.get_authenticated_tiddl",
@@ -20,11 +26,13 @@ def tiddl(mocker: MockerFixture):
     return fake
 
 
-def test_fav_returns_resources_from_the_api(tiddl):
-    tiddl.api.get_favorites.return_value.model_dump.return_value = {
+def test_fav_returns_resources_from_the_api(tiddl, mocker: MockerFixture):
+    favorites = mocker.MagicMock()
+    favorites.model_dump.return_value = {
         "TRACK": ["1", "2"],
         "ALBUM": ["3"],
     }
+    tiddl.api.get_favorites.return_value = favorites
 
     resources = fav(TYPES=["track", "album"])
 
@@ -54,4 +62,5 @@ def test_search_quits_without_resources(tiddl, mocker: MockerFixture):
         )
         == []
     )
-    tiddl.api.get_search.assert_called_once_with(query="radiohead")
+    tiddl.api.get_search.assert_awaited_once_with(query="radiohead")
+    tiddl.aclose.assert_awaited_once()

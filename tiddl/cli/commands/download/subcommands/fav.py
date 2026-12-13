@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated, cast
 
 import typer
@@ -5,9 +6,18 @@ import typer
 from tiddl.cli.console import console
 from tiddl.cli.state import get_authenticated_tiddl
 from tiddl.core.models.tidal.resources import TidalResource
+from tiddl.core.models.tidal.responses import Favorites
 from tiddl.core.types import ResourceTypeLiteral
 
 fav_subcommand = typer.Typer()
+
+
+async def _fetch_favorites() -> Favorites:
+    tiddl = get_authenticated_tiddl()
+    try:
+        return await tiddl.api.get_favorites()
+    finally:
+        await tiddl.aclose()
 
 
 @fav_subcommand.command()
@@ -26,7 +36,7 @@ def fav(
     Get your Tidal favorites. You can narrow them to any type of your choice.
     """
 
-    favorites = get_authenticated_tiddl().api.get_favorites()
+    favorites = asyncio.run(_fetch_favorites())
     favorites_dict = favorites.model_dump()
     tidal_resources: list[TidalResource] = []
 
