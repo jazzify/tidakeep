@@ -9,7 +9,7 @@ import pytest
 from pydantic import BaseModel
 from pytest_mock import MockerFixture
 
-from tiddl.core.api.client import TidalClient
+from tiddl.core.api.client import REQUEST_TIMEOUT, TidalClient
 from tiddl.core.exceptions import ApiError
 
 
@@ -98,6 +98,16 @@ def test_session_created_lazily_and_closed(mocker: MockerFixture, tmp_path: Path
 
     asyncio.run(run())
     mock_session.close.assert_awaited_once()
+    mock_session_cls.assert_called_once_with(timeout=REQUEST_TIMEOUT, trust_env=True)
+
+
+def test_get_session_returns_shared_session(mocker: MockerFixture, tmp_path: Path):
+    client = TidalClient("token", tmp_path / "cache", mocker.Mock())
+    session = mocker.sentinel.session
+    ensure = mocker.patch.object(client, "_ensure_session", return_value=session)
+
+    assert client.get_session() is session
+    ensure.assert_called_once_with()
 
 
 def test_fetch_success_caches_and_dumps_debug(mocker: MockerFixture, tmp_path: Path):

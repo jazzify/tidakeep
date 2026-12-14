@@ -65,10 +65,17 @@ class TidalClient:
                 log.warning(
                     "event loop changed, closing the previous session was skipped"
                 )
-            self._session = aiohttp.ClientSession(timeout=REQUEST_TIMEOUT)
+            self._session = aiohttp.ClientSession(
+                timeout=REQUEST_TIMEOUT,
+                trust_env=True,
+            )
             self._loop = loop
             self._refresh_lock = asyncio.Lock()
         return self._session
+
+    def get_session(self) -> aiohttp.ClientSession:
+        """Return the shared session for the running event loop."""
+        return self._ensure_session()
 
     async def _refresh_token(self) -> str | None:
         """

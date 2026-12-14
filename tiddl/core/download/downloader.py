@@ -138,6 +138,7 @@ class Downloader:
                 plan.urls,
                 plan.path,
                 on_progress=lambda size: self.reporter.on_progress(handle, size),
+                session=self.api.client.get_session(),
             )
             download_path = plan.path
             try:

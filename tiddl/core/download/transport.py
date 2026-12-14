@@ -8,32 +8,30 @@ import aiohttp
 
 from tiddl.core.constants import CHUNK_SIZE
 
+STREAM_TIMEOUT = aiohttp.ClientTimeout(total=300)
+
 
 async def stream_to_file(
     urls: list[str],
     destination: Path,
     on_progress: Callable[[int], None],
+    session: aiohttp.ClientSession,
 ) -> None:
     """
     Download `urls` one after another into `destination`.
 
     Data goes to a temp file next to the destination first, so a failed
     download never leaves a half-written file under the final name.
+    `session` is owned by the caller and is not closed here.
     """
-
-    # TODO shouldnt session be reused instead of
-    # creating new one on every download?
 
     with NamedTemporaryFile("wb", delete=False, dir=destination.parent) as tmp:
         tmp_path = Path(tmp.name)
 
     try:
-        async with (
-            aiohttp.ClientSession(trust_env=True) as session,
-            aiofiles.open(tmp_path, "wb") as f,
-        ):
+        async with aiofiles.open(tmp_path, "wb") as f:
             for url in urls:
-                async with session.get(url) as resp:
+                async with session.get(url, timeout=STREAM_TIMEOUT) as resp:
                     async for chunk in resp.content.iter_chunked(CHUNK_SIZE):
                         await f.write(chunk)
                         on_progress(len(chunk))
