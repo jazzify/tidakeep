@@ -6,8 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 from tiddl.core.api.store import FileAuthStore, MemoryAuthStore
 from tiddl.core.constants import FILE_WRITE_MODE
 from tiddl.core.models.credentials import AuthData
@@ -48,7 +46,7 @@ def test_file_store_invalid_file_is_moved_aside(tmp_path: Path, caplog):
 def test_save_survives_permission_hardening_failure(tmp_path: Path, mocker, caplog):
     file = tmp_path / "auth.json"
     store = FileAuthStore(file)
-    mocker.patch("tiddl.core.api.store.sys.platform", "win32")
+    mocker.patch("tiddl.core.api.permissions.sys.platform", "win32")
     mocker.patch("subprocess.run", side_effect=OSError("icacls unavailable"))
 
     with caplog.at_level(logging.WARNING):
@@ -56,37 +54,6 @@ def test_save_survives_permission_hardening_failure(tmp_path: Path, mocker, capl
 
     assert store.load() == AUTH
     assert "could not restrict permissions" in caplog.text
-
-
-@pytest.mark.parametrize(
-    "error", [OSError("icacls unavailable"), subprocess.CalledProcessError(1, "icacls")]
-)
-def test_windows_owner_only_failure_is_logged(tmp_path: Path, mocker, caplog, error):
-    store = FileAuthStore(tmp_path / "auth.json")
-    store.path.touch()
-    mocker.patch("subprocess.run", side_effect=error)
-
-    with caplog.at_level(logging.WARNING):
-        store._set_windows_owner_only()
-
-    assert "could not restrict permissions" in caplog.text
-
-
-def test_windows_owner_only_grants_current_user(tmp_path: Path, mocker):
-    store = FileAuthStore(tmp_path / "auth.json")
-    store.path.touch()
-    mocker.patch("tiddl.core.api.store.getpass.getuser", return_value="alice")
-    run = mocker.patch("subprocess.run")
-
-    store._set_windows_owner_only()
-
-    assert run.call_args.args[0] == [
-        "icacls",
-        str(store.path),
-        "/inheritance:r",
-        "/grant:r",
-        "alice:(R,W)",
-    ]
 
 
 def test_memory_store_copies():

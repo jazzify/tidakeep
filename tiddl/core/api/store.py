@@ -1,13 +1,11 @@
-import getpass
 import os
-import stat
-import sys
 from logging import getLogger
 from pathlib import Path
 from typing import Protocol
 
 from pydantic import ValidationError
 
+from tiddl.core.api.permissions import restrict_to_owner
 from tiddl.core.constants import FILE_WRITE_FLAGS, FILE_WRITE_MODE
 from tiddl.core.models.credentials import AuthData
 
@@ -55,35 +53,7 @@ class FileAuthStore:
         self.path.write_text(auth_data.model_dump_json(), encoding="utf-8")
 
         # Lock down permissions based on OS
-        if sys.platform == "win32":
-            self._set_windows_owner_only()
-        else:
-            current_mode = stat.S_IMODE(self.path.stat().st_mode)
-            if current_mode != FILE_WRITE_MODE:
-                self.path.chmod(FILE_WRITE_MODE)
-
-    def _set_windows_owner_only(self) -> None:
-        """Restricts file access to the current user on Windows using icacls."""
-        import subprocess  # nosec B404
-
-        # Remove inherited permissions and grant full control only to the current user
-        # Note: This requires the icacls command available in Windows
-        username = getpass.getuser()
-        try:
-            subprocess.run(  # nosec B607, B603
-                [
-                    "icacls",
-                    str(self.path),
-                    "/inheritance:r",
-                    "/grant:r",
-                    f"{username}:(R,W)",
-                ],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except (OSError, subprocess.CalledProcessError) as e:
-            log.warning(f"could not restrict permissions of '{self.path}': {e}")
+        restrict_to_owner(self.path)
 
 
 class MemoryAuthStore:

@@ -61,3 +61,4 @@ DOLBY_CODECS = ["eac3", "ac4"]
 # Auth
 FILE_WRITE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
 FILE_WRITE_MODE = 0o600  # Owner: read & write; Group & Others: no access
+DIR_WRITE_MODE = 0o700  # Owner: read, write & execute; Group & Others: no access

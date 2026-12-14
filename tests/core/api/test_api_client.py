@@ -1,6 +1,7 @@
 import asyncio
 import json
 from collections.abc import Callable
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -101,6 +102,7 @@ def test_session_created_lazily_and_closed(mocker: MockerFixture, tmp_path: Path
 
 def test_fetch_success_caches_and_dumps_debug(mocker: MockerFixture, tmp_path: Path):
     mocker.patch("tiddl.core.api.client.API_URL", "https://api.test")
+    mocker.patch("tiddl.core.api.client.restrict_to_owner")
 
     async def run():
         client, session = _make_client(mocker, tmp_path, debug_path=tmp_path)
@@ -124,17 +126,59 @@ def test_fetch_success_caches_and_dumps_debug(mocker: MockerFixture, tmp_path: P
         assert cached.foo == "bar"
         assert session.get.call_count == 1
 
-        debug_file = tmp_path / "albums/123.json"
-        assert debug_file.exists()
-        content = json.loads(debug_file.read_text())
+        debug_files = list(tmp_path.glob("albums_123-*.json"))
+        assert len(debug_files) == 1
+
+        params_hash = sha256(
+            json.dumps({"limit": 10}, sort_keys=True).encode()
+        ).hexdigest()[:12]
+        assert debug_files[0].name.startswith(f"albums_123-{params_hash}-")
+
+        content = json.loads(debug_files[0].read_text())
         assert content["status_code"] == 200
         assert content["endpoint"] == "albums/123"
         assert content["params"]["limit"] == 10
         assert content["data"]["foo"] == "bar"
+        await client.aclose()
+
+    asyncio.run(run())
+
+
+def test_debug_dumps_do_not_collide_and_restrict_directory(
+    mocker: MockerFixture, tmp_path: Path
+):
+    mocker.patch("tiddl.core.api.client.API_URL", "https://api.test")
+    mocker.patch("tiddl.core.api.client.time_ns", side_effect=[1, 2])
+    restrict = mocker.patch("tiddl.core.api.client.restrict_to_owner")
+    debug_dir = tmp_path / "debug"
+
+    async def run():
+        client, session = _make_client(mocker, tmp_path, debug_path=debug_dir)
+        session.get.side_effect = [
+            _response(mocker, 200, {"foo": "a"}),
+            _response(mocker, 200, {"foo": "b"}),
+        ]
+
+        await client.fetch(DummyModel, "albums/1", {"limit": 10})
+        await client.fetch(DummyModel, "albums/1", {"limit": 20})
 
         await client.aclose()
 
     asyncio.run(run())
+
+    restrict.assert_called_once_with(debug_dir)
+    files = list(debug_dir.glob("albums_1-*.json"))
+    assert len(files) == 2
+
+    expected_hashes = {
+        sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:12]
+        for params in ({"limit": 10}, {"limit": 20})
+    }
+    assert {file.name.split("-")[1] for file in files} == expected_hashes
+    assert {json.loads(file.read_text())["params"]["limit"] for file in files} == {
+        10,
+        20,
+    }
 
 
 def test_fetch_without_ttl_bypasses_cache(mocker: MockerFixture, tmp_path: Path):

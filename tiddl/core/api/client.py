@@ -1,13 +1,16 @@
 import asyncio
 import json
 from collections.abc import Callable
+from hashlib import sha256
 from logging import getLogger
 from pathlib import Path
+from time import time_ns
 from typing import Any
 
 import aiohttp
 
 from tiddl.core.api.cache import HttpCache
+from tiddl.core.api.permissions import restrict_to_owner
 from tiddl.core.constants import API_URL, MAX_RETRIES, RETRY_DELAY
 from tiddl.core.exceptions import ApiError
 from tiddl.core.types import T
@@ -33,6 +36,7 @@ class TidalClient:
         self._session: aiohttp.ClientSession | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._refresh_lock = asyncio.Lock()
+        self._debug_dir_ready = False
 
     @property
     def token(self) -> str:
@@ -141,25 +145,47 @@ class TidalClient:
                 _token_refreshed=_token_refreshed,
             )
         if self.debug_path:
-            file = self.debug_path / f"{endpoint}.json"
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(
-                json.dumps(
-                    {
-                        "status_code": status,
-                        "endpoint": endpoint,
-                        "params": params,
-                        "data": data,
-                    },
-                    indent=2,
-                )
-            )
+            self._write_debug_dump(endpoint, params, status, data)
         if status != 200:
             log.error(f"{endpoint=}, {params=}, {data=}")
             raise ApiError(**data)
         if cache_ttl is not None:
             self._cache.save(key, body, cache_ttl)
         return model.model_validate(data)
+
+    def _write_debug_dump(
+        self,
+        endpoint: str,
+        params: dict[str, Any] | None,
+        status: int,
+        data: Any,
+    ) -> None:
+        debug_dir = self.debug_path
+        if debug_dir is None:
+            return
+
+        if not self._debug_dir_ready:
+            debug_dir.mkdir(parents=True, exist_ok=True)
+            restrict_to_owner(debug_dir)
+            self._debug_dir_ready = True
+
+        params_hash = sha256(
+            json.dumps(params or {}, sort_keys=True, default=str).encode()
+        ).hexdigest()[:12]
+        # flatten the endpoint so dumps stay in one owner-only directory
+        safe_endpoint = endpoint.replace("/", "_")
+        file = debug_dir / f"{safe_endpoint}-{params_hash}-{time_ns()}.json"
+        file.write_text(
+            json.dumps(
+                {
+                    "status_code": status,
+                    "endpoint": endpoint,
+                    "params": params,
+                    "data": data,
+                },
+                indent=2,
+            )
+        )
 
     async def aclose(self) -> None:
         """Release the aiohttp session and the cache connection."""
