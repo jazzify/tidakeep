@@ -4,12 +4,13 @@ from pathlib import Path
 
 from tiddl.core.models.plan import ResourcePlan
 from tiddl.core.models.settings import Config
+from tiddl.core.models.tidal.items import Track, Video
 from tiddl.core.models.tidal.resources import TidalResource
 from tiddl.core.protocols import FailureSink
 from tiddl.core.utils.m3u import save_m3u
 
 from .pipeline import ItemPipeline
-from .planner import ResourcePlanner
+from .planner import ResourcePlanner, _track_info
 
 
 async def run_plan(
@@ -17,10 +18,17 @@ async def run_plan(
     pipeline: ItemPipeline,
     m3u_settings: Config.M3UConfig,
     download_path: Path,
+    on_error: FailureSink,
 ) -> None:
-    """Download all items of a plan at once, then save its m3u and cover."""
+    """
+    Download all items of a plan at once, then save its m3u and cover.
 
-    tracks_with_path = await asyncio.gather(
+    A failing item does not abandon the plan: the failure is routed to
+    `on_error` and the m3u and cover are still written from the items
+    that succeeded.
+    """
+
+    results = await asyncio.gather(
         *(
             pipeline.run(
                 item=work.item,
@@ -28,8 +36,20 @@ async def run_plan(
                 track_metadata=work.metadata,
             )
             for work in plan.items
-        )
+        ),
+        return_exceptions=True,
     )
+
+    tracks_with_path: list[tuple[Path | None, Track | Video]] = []
+
+    for work, result in zip(plan.items, results):
+        if isinstance(result, Exception):
+            on_error(result, _track_info(work.item))
+            continue
+        if isinstance(result, BaseException):
+            # KeyboardInterrupt and friends must not be swallowed
+            raise result
+        tracks_with_path.append(result)
 
     if plan.m3u:
         save_m3u(
@@ -85,4 +105,10 @@ class DownloadRunner:
             self.on_error(e, plan.label)
 
     async def _execute(self, plan: ResourcePlan) -> None:
-        await run_plan(plan, self.pipeline, self.m3u_settings, self.download_path)
+        await run_plan(
+            plan,
+            self.pipeline,
+            self.m3u_settings,
+            self.download_path,
+            self.on_error,
+        )
