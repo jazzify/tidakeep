@@ -42,6 +42,8 @@ def add_resource_to_download(resources: list[TidalResource] | None, **kwargs):
     if not resources:
         return typer.Exit()
 
+    skip_existing = not kwargs["no_skip"]
+
     asyncio.run(
         download_resources(
             tiddl=get_authenticated_tiddl(),
@@ -51,7 +53,7 @@ def add_resource_to_download(resources: list[TidalResource] | None, **kwargs):
                 track_quality=kwargs["track_quality"],
                 video_quality=kwargs["video_quality"],
                 videos_filter=kwargs["videos_filter"],
-                skip_existing=not kwargs["skip_existing"],
+                skip_existing=skip_existing,
                 download_path=kwargs["download_path"],
                 scan_path=kwargs["scan_path"],
                 match_existing_path_case=CONFIG.download.match_existing_path_case,
@@ -97,7 +99,7 @@ def download_callback(
             "-vq",
         ),
     ] = CONFIG.download.video_quality,
-    skip_existing: Annotated[
+    no_skip: Annotated[
         bool,
         typer.Option(
             "--no-skip",
