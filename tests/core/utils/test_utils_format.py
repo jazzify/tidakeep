@@ -5,6 +5,7 @@ from tiddl.core.utils.format import (
     AlbumTemplate,
     format_template,
     generate_template_data,
+    template_needs_album,
 )
 
 # Minimal Video instance used across format tests
@@ -103,3 +104,25 @@ class TestGenerateTemplateDataAlbumFallback:
         assert isinstance(album, AlbumTemplate)
         assert album.title == ""
         assert album.artist == ""
+
+
+class TestTemplateNeedsAlbum:
+    def test_detects_album_field(self):
+        assert template_needs_album("{album.title}")
+
+    def test_detects_album_in_longer_template(self):
+        assert template_needs_album("{album.artist}/{album.title}/{item.title}")
+
+    def test_ignores_other_fields(self):
+        assert not template_needs_album("{item.title}")
+        assert not template_needs_album("{playlist.title}/{item.number:02d}")
+
+    def test_ignores_item_album(self):
+        # `item.album` is not the `album` placeholder
+        assert not template_needs_album("{item.album}")
+
+    def test_empty_template(self):
+        assert not template_needs_album("")
+
+    def test_malformed_template_is_conservative(self):
+        assert template_needs_album("{album")

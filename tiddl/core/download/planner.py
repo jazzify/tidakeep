@@ -11,7 +11,7 @@ from tiddl.core.models.tidal.items import Album, Track, Video
 from tiddl.core.models.tidal.resources import TidalResource
 from tiddl.core.protocols import ErrorSink
 from tiddl.core.types import PlanErrorKind
-from tiddl.core.utils.format import format_template
+from tiddl.core.utils.format import format_template, template_needs_album
 
 from .pagination import paginate
 from .quality import get_item_quality
@@ -76,28 +76,37 @@ class ResourcePlanner:
         config = self.config
 
         track = await self.api.get_track(resource.id)
-        album = await self.api.get_album(track.album.id)
-
-        cover: Cover | None = None
+        template = self.options.template or config.templates.track
         save_cover = ("track" in config.cover.allowed) and config.cover.save
 
-        if album.cover and (config.metadata.cover or save_cover):
-            cover = Cover(album.cover, size=config.cover.size)
+        # the album is fetched only when its fields end up in the path or the tags;
+        # covers come from `track.album.cover` like the pipeline fallback does
+        needs_album = (
+            template_needs_album(template)
+            or (save_cover and template_needs_album(config.cover.templates.track))
+            or config.metadata.enable
+        )
+        album = await self.api.get_album(track.album.id) if needs_album else None
+
+        cover: Cover | None = None
+
+        if track.album.cover and (config.metadata.cover or save_cover):
+            cover = Cover(track.album.cover, size=config.cover.size)
 
         plan = ResourcePlan(
             items=[
                 WorkItem(
                     item=track,
                     file_path=format_template(
-                        template=self.options.template or config.templates.track,
+                        template=template,
                         item=track,
                         album=album,
                         quality=self._quality(track),
                     ),
                     metadata=ItemMetadata(
                         cover=cover,
-                        date=str(album.releaseDate),
-                        artist=album.artist.name if album.artist else "",
+                        date=str(album.releaseDate) if album else "",
+                        artist=album.artist.name if album and album.artist else "",
                         # TODO: credits are missing
                     ),
                 )
@@ -121,7 +130,11 @@ class ResourcePlanner:
         video = await self.api.get_video(resource.id)
         template = self.options.template or self.config.templates.video
 
-        if "{album" in template and video.album and video.album.id is not None:
+        if (
+            template_needs_album(template)
+            and video.album
+            and video.album.id is not None
+        ):
             album = await self.api.get_album(video.album.id)
         else:
             album = None
@@ -221,6 +234,7 @@ class ResourcePlanner:
     async def _mix(self, resource: TidalResource) -> ResourcePlan:
         config = self.config
         template = self.options.template or config.templates.mix
+        needs_album = template_needs_album(template)
         items: list[WorkItem] = []
 
         async for mix_items in paginate(
@@ -228,7 +242,7 @@ class ResourcePlanner:
         ):
             for mix_item in mix_items.items:
                 try:
-                    if "{album" in template:
+                    if needs_album:
                         album = await self.api.get_album(mix_item.item.album.id)
                     else:
                         album = None
@@ -263,6 +277,7 @@ class ResourcePlanner:
     async def _playlist(self, resource: TidalResource) -> ResourcePlan:
         config = self.config
         template = self.options.template or config.templates.playlist
+        needs_album = template_needs_album(template)
         items: list[WorkItem] = []
         playlist_index = 0
         playlist = await self.api.get_playlist(playlist_uuid=resource.id)
@@ -277,7 +292,7 @@ class ResourcePlanner:
 
                 try:
                     if (
-                        "{album" in template
+                        needs_album
                         and playlist_item.item.album
                         and playlist_item.item.album.id is not None
                     ):
@@ -337,6 +352,7 @@ class ResourcePlanner:
 
         async def plan_videos() -> None:
             template = self.options.template or self.config.templates.video
+            needs_album = template_needs_album(template)
             items: list[WorkItem] = []
 
             async for artist_videos in paginate(
@@ -344,11 +360,7 @@ class ResourcePlanner:
             ):
                 for video in artist_videos.items:
                     try:
-                        if (
-                            "{album" in template
-                            and video.album
-                            and video.album.id is not None
-                        ):
+                        if needs_album and video.album and video.album.id is not None:
                             album = await self.api.get_album(video.album.id)
                         else:
                             album = None

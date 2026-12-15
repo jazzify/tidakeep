@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from string import Formatter
 
 from tiddl.core.models.tidal.items import Album, Playlist, Track, Video
 from tiddl.core.utils.sanitize import sanitize_string
@@ -233,3 +234,22 @@ def format_template(
         path += ".*"
 
     return path
+
+
+def template_needs_album(template: str) -> bool:
+    """
+    Whether the template formats any `album` placeholder.
+
+    Malformed templates count as needing it: formatting them fails with a
+    proper error later anyway, and staying conservative keeps planning
+    behavior unchanged.
+    """
+    try:
+        parsed = Formatter().parse(template)
+        return any(
+            field_name is not None
+            and field_name.partition(".")[0].partition("[")[0] == "album"
+            for _, field_name, _, _ in parsed
+        )
+    except ValueError:
+        return True
