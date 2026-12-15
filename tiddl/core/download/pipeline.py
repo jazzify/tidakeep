@@ -93,7 +93,7 @@ class ItemPipeline:
         add_track_metadata(
             path=path,
             track=item,
-            lyrics=lyrics,
+            lyrics=lyrics if self.options.metadata_lyrics else "",
             album_artist=metadata.artist,
             cover_data=metadata.cover.data if metadata.cover else None,
             date=metadata.date,
