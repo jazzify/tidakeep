@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from tiddl.core.models.tidal.resources import Video
-from tiddl.core.utils.format import (
+from tiddl.core.utils.template import (
     AlbumTemplate,
     format_template,
     generate_template_data,

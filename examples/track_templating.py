@@ -1,7 +1,7 @@
 import asyncio
 
 from examples.fetch_api import api, tiddl
-from tiddl.core.utils.format import format_template
+from tiddl.core.utils.template import format_template
 
 # run from the repository root: python -m examples.track_templating
 

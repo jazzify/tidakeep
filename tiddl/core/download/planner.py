@@ -11,7 +11,7 @@ from tiddl.core.models.tidal.items import Album, Track, Video
 from tiddl.core.models.tidal.resources import TidalResource
 from tiddl.core.protocols import ErrorSink
 from tiddl.core.types import PlanErrorKind
-from tiddl.core.utils.format import format_template, template_needs_album
+from tiddl.core.utils.template import format_template, template_needs_album
 
 from .pagination import paginate
 from .quality import get_item_quality
