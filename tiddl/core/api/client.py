@@ -98,6 +98,7 @@ class TidalClient:
         endpoint: str,
         params: dict[str, Any] | None = None,
         cache_ttl: int | None = None,
+        custom_api_exception: type[Exception] = ApiError,
         _attempt: int = 1,
         _token_refreshed: bool = False,
     ) -> T:
@@ -155,7 +156,7 @@ class TidalClient:
             self._write_debug_dump(endpoint, params, status, data)
         if status != 200:
             log.error(f"{endpoint=}, {params=}, {data=}")
-            raise ApiError(**data)
+            raise custom_api_exception(**data)
         if cache_ttl is not None:
             self._cache.save(key, body, cache_ttl)
         return model.model_validate(data)

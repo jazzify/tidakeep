@@ -1,3 +1,4 @@
+from tiddl.core.exceptions import ApiErrorLyrics
 from tiddl.core.models.tidal.items import (
     Album,
     AlbumItems,
@@ -204,6 +205,7 @@ class TidalAPI:
             f"tracks/{track_id}/lyrics",
             {"countryCode": self.country_code},
             cache_ttl=METADATA_CACHE_TTL,
+            custom_api_exception=ApiErrorLyrics,
         )
 
     async def get_track(self, track_id: ID) -> Track:

@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
 
@@ -52,6 +53,17 @@ class ApiError(Exception):
 
     def __str__(self):
         return f"{self.user_message}, {self.status}/{self.sub_status}"
+
+
+class ApiErrorLyrics(Exception):
+    def __init__(self, timestamp: datetime, status: int, error: str, path: str):
+        self.timestamp = timestamp
+        self.status = status
+        self.error = error
+        self.path = path
+
+    def __str__(self):
+        return f"Failed to gather resource lyrics with error: {self.error}"
 
 
 # Auth Exceptions
