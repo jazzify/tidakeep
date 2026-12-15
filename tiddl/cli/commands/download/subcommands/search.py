@@ -16,6 +16,7 @@ from tiddl.core.models.tidal.items import (
     Video,
 )
 from tiddl.core.models.tidal.resources import TidalResource
+from tiddl.core.utils.parse import parse_resource_string
 
 search_subcommand = typer.Typer()
 
@@ -79,7 +80,7 @@ def search(
                     f"[success]Automatically added top hit: {top_hit.type.title()} '{_display_name(top_hit.value)}'"
                 )
                 return [
-                    TidalResource.from_string(
+                    parse_resource_string(
                         f"{top_hit_type}/{_display_id(top_hit.value)}"
                     )
                 ]
@@ -132,9 +133,7 @@ def search(
 
         selected_resource = results_to_display[int(num) - 1]
         resource_type, name, id = selected_resource
-        tidal_resources.append(
-            TidalResource.from_string(f"{resource_type.lower()}/{id}")
-        )
+        tidal_resources.append(parse_resource_string(f"{resource_type.lower()}/{id}"))
         console.print(f"[success]Added {resource_type} '{name}' to your list")
     return tidal_resources
 

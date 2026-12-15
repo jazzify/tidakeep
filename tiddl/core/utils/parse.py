@@ -1,4 +1,6 @@
 from base64 import b64decode
+from typing import get_args
+from urllib.parse import urlsplit
 
 from defusedxml.ElementTree import parse
 from m3u8 import M3U8
@@ -6,7 +8,9 @@ from requests import Session
 
 from tiddl.core.constants import DOLBY_CODECS
 from tiddl.core.models.tidal.manifests import TrackManifest, VideoManifest
+from tiddl.core.models.tidal.resources import TidalResource
 from tiddl.core.models.tidal.responses import TrackStream, VideoStream
+from tiddl.core.types import ResourceTypeLiteral
 
 
 def parse_manifest_XML(xml_content: str):
@@ -110,3 +114,30 @@ def parse_video_stream(video_stream: VideoStream) -> list[str]:
     urls = [url for url in video.files if url]
 
     return urls
+
+
+def parse_resource_string(string: str) -> TidalResource:
+    """
+    Extracts the resource type (e.g., "track", "album")
+    and resource ID from a given input string.
+
+    The input string can either be a full URL or a shorthand string
+    in the format `resource_type/resource_id` (e.g., `track/12345678`).
+    """
+
+    segments = urlsplit(string).path.split("/")
+    resource_types = get_args(ResourceTypeLiteral)
+
+    for i, resource_type in enumerate(segments):
+        if resource_type in resource_types:
+            break
+    else:
+        raise ValueError(
+            f"resource type in `{string}` does not match any expected schema"
+        )
+
+    resource_id = segments[i + 1] if i + 1 < len(segments) else ""
+    if not resource_id:
+        raise ValueError(f"No resource ID found in `{string}`")
+
+    return TidalResource(type=resource_type, id=resource_id)  # type: ignore

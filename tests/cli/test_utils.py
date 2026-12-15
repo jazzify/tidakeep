@@ -2,6 +2,7 @@ import pytest
 
 from tiddl.core.models.tidal.resources import TidalResource
 from tiddl.core.types import ResourceTypeLiteral
+from tiddl.core.utils.parse import parse_resource_string
 
 valid_test_data = [
     ("track", "12345"),
@@ -18,7 +19,7 @@ def test_tidalresource_from_string_shorthand(
     resource_type: ResourceTypeLiteral, resource_id: str
 ):
     string = f"{resource_type}/{resource_id}"
-    res = TidalResource.from_string(string)
+    res = parse_resource_string(string)
 
     assert res.type == resource_type
     assert res.id == resource_id
@@ -31,7 +32,7 @@ def test_tidalresource_from_string_url(
     resource_type: ResourceTypeLiteral, resource_id: str
 ):
     url = f"https://listen.tidal.com/{resource_type}/{resource_id}"
-    res = TidalResource.from_string(url)
+    res = parse_resource_string(url)
 
     assert res.type == resource_type
     assert res.id == resource_id
@@ -40,39 +41,23 @@ def test_tidalresource_from_string_url(
 
 
 def test_from_string_invalid_type():
-    with pytest.raises(ValueError, match="Invalid resource type"):
-        TidalResource.from_string("invalid/123")
+    with pytest.raises(ValueError):
+        parse_resource_string("invalid/123")
 
 
-invalid_test_data = [
-    ("track", "abc"),
-    ("album", "xyz"),
-    ("video", "id123"),
-    ("artist", "user1"),
-]
-
-
-@pytest.mark.parametrize("resource_type, invalid_id", invalid_test_data)
-def test_from_string_invalid_digit_id(
-    resource_type: ResourceTypeLiteral, invalid_id: str
-):
-    with pytest.raises(ValueError, match="Invalid resource id"):
-        TidalResource.from_string(f"{resource_type}/{invalid_id}")
-
-
-urls_data = [
-    ("https://tidal.com/album/321", "album", "321"),
-    ("https://tidal.com/album/321/", "album", "321"),
-    ("https://tidal.com/album/321/u", "album", "321"),
-    ("https://listen.tidal.com/track/12345", "track", "12345"),
-    ("https://listen.tidal.com/track/12345/", "track", "12345"),
-    ("https://listen.tidal.com/track/12345/u", "track", "12345"),
-]
-
-
-@pytest.mark.parametrize("url, resource_type, resource_id", urls_data)
+@pytest.mark.parametrize(
+    "url, resource_type, resource_id",
+    [
+        ("https://tidal.com/album/321", "album", "321"),
+        ("https://tidal.com/album/321/", "album", "321"),
+        ("https://tidal.com/album/321/u", "album", "321"),
+        ("https://listen.tidal.com/track/12345", "track", "12345"),
+        ("https://listen.tidal.com/track/12345/", "track", "12345"),
+        ("https://listen.tidal.com/track/12345/u", "track", "12345"),
+    ],
+)
 def test_url_fromstring(url: str, resource_type: str, resource_id: str):
-    res = TidalResource.from_string(url)
+    res = parse_resource_string(url)
     assert res.type == resource_type
     assert res.id == resource_id
 

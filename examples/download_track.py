@@ -7,12 +7,12 @@ from tiddl.core.models.downloader import (
     ItemPipelineOptions,
     PlanOptions,
 )
-from tiddl.core.models.tidal.resources import TidalResource
+from tiddl.core.utils.parse import parse_resource_string
 
 # run from the repository root: python -m examples.download_track
 
 # Congratulations by Post Malone
-TRACK = TidalResource.from_string("track/77662595")
+TRACK = parse_resource_string("track/77662595")
 DOWNLOAD_PATH = Path.cwd() / "downloads"
 
 

@@ -7,12 +7,12 @@ from tiddl.core.models.downloader import (
     ItemPipelineOptions,
     PlanOptions,
 )
-from tiddl.core.models.tidal.resources import TidalResource
+from tiddl.core.utils.parse import parse_resource_string
 
 # run from the repository root: python -m examples.download_video
 
 # Old Town Road by Lil Nas X
-VIDEO = TidalResource.from_string("video/113483426")
+VIDEO = parse_resource_string("video/113483426")
 DOWNLOAD_PATH = Path.cwd() / "downloads"
 
 
