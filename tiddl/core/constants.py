@@ -1,4 +1,5 @@
 import os
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from tiddl.core.types import (
@@ -17,7 +18,13 @@ CONFIG_FILENAME = "config.toml"
 AUTH_FILENAME = "auth.json"
 DEFAULT_DOWNLOAD_PATH = Path.home() / "Music" / "tiddl"
 # App
-VERSION = "v3.4.4"
+# `pyproject.toml` is the single source of truth; the installed package
+# metadata is its runtime copy. A source checkout without installation
+# falls back to an obvious placeholder.
+try:
+    VERSION = f"v{version('tiddl')}"
+except PackageNotFoundError:
+    VERSION = "v0.0.0"
 # Downloader
 CHUNK_SIZE = 1024**2
 QUALITY_COLOR_TRACK: dict[TrackQuality, str] = {

@@ -1,8 +1,9 @@
+from importlib.metadata import version as package_version
 from pathlib import Path
 
 import pytest
 
-from tiddl.core.constants import APP_DIR_NAME, ENV_APP_PATH
+from tiddl.core.constants import APP_DIR_NAME, ENV_APP_PATH, VERSION
 from tiddl.core.settings import get_app_path
 
 
@@ -20,3 +21,7 @@ def test_default_path_if_unset(monkeypatch: pytest.MonkeyPatch):
 
     assert str(Path.home()) in str(app_path)
     assert app_path.name == APP_DIR_NAME
+
+
+def test_version_derives_from_package_metadata():
+    assert VERSION == f"v{package_version('tiddl')}"

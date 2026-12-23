@@ -9,6 +9,7 @@ from tiddl.core.api.api import (
     TidalAPI,
     TidalClient,
 )
+from tiddl.core.exceptions import ApiErrorLyrics
 from tiddl.core.models.tidal.items import (
     AlbumItems,
     AlbumItemsCredits,
@@ -161,6 +162,7 @@ def test_get_track_lyrics(api: TidalAPI, mock_client: MockType):
         "tracks/1/lyrics",
         {"countryCode": "US"},
         cache_ttl=METADATA_CACHE_TTL,
+        custom_api_exception=ApiErrorLyrics,
     )
 
 

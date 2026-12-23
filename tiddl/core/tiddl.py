@@ -118,15 +118,17 @@ class Tiddl:
 
         runner = DownloadRunner(
             planner=ResourcePlanner(
-                api=api,
+                api=api,  # Gather resource metadata
                 config=self.config,
                 options=plan_options,
                 on_error=on_plan_error or _raise_plan_error,
             ),
             pipeline=ItemPipeline(
-                api=api,
+                api=api,  # Gather resource lyrics
                 downloader=Downloader(
-                    api=api, options=download_options, reporter=reporter
+                    api=api,  # Gets resource stream
+                    options=download_options,
+                    reporter=reporter,
                 ),
                 options=pipeline_options,
                 reporter=reporter,

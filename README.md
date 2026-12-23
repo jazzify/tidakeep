@@ -23,22 +23,25 @@ Download tracks and videos from Tidal with maximum quality. `tiddl` is a CLI app
 
 Run the app with the `tiddl` command:
 
-    $ tiddl
-    Usage: tiddl [OPTIONS] COMMAND [ARGS]...
+    $ tiddl --help
+     Usage: tiddl [OPTIONS] COMMAND [ARGS]...
 
-    tiddl - download tidal tracks
-
-    ╭─ Options ──────────────────────────────────────────────────────────────────╮
-    │ --omit-cache            --no-omit-cache      [default: no-omit]            │
-    │ --debug                 --no-debug           [default: no-debug]           │
-    │ --install-completion                         Install completion for the c..│
-    │ --show-completion                            Show completion for the curr..│
-    │ --help                                       Show this messaged exit.      │
-    ╰────────────────────────────────────────────────────────────────────────────╯
-    ╭─ Commands ─────────────────────────────────────────────────────────────────╮
-    │ auth       Manage Tidal authentication.                                    │
-    │ download   Download Tidal resources.                                       │
-    ╰────────────────────────────────────────────────────────────────────────────╯
+    ┌─ Options ───────────────────────────────────────────────────────────────────┐
+    │ --version                   <bool>  Show the version and exit.              │
+    │ --omit-cache                <bool>                                          │
+    │ --debug                     <bool>                                          │
+    │ --install-completion        <bool>  Install completion for the current      │
+    │                                     shell.                                  │
+    │ --show-completion           <bool>  Show completion for the current shell,  │
+    │                                     to copy it or customize the             │
+    │                                     installation.                           │
+    │ --help                      <bool>  Show this message and exit.             │
+    └─────────────────────────────────────────────────────────────────────────────┘
+    ┌─ Commands ──────────────────────────────────────────────────────────────────┐
+    │ auth      Manage Tidal authentication.                                      │
+    │ download  Download resources from TIDAL, including tracks, albums,          │
+    │           playlists, and videos.                                            │
+    └─────────────────────────────────────────────────────────────────────────────┘
 
 ## Authentication
 

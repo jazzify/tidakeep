@@ -17,9 +17,24 @@ app.add_typer(commands.auth_command)
 app.add_typer(commands.download_command)
 
 
+def version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"tiddl {VERSION}")
+        raise typer.Exit()
+
+
 @app.callback()
 def callback(
     ctx: typer.Context,
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=version_callback,
+            is_eager=True,
+            help="Show the version and exit.",
+        ),
+    ] = False,
     OMIT_CACHE: Annotated[
         bool,
         typer.Option(
