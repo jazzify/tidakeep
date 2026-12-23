@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from tiddl.core.models.tidal.resources import Video
+from tidakeep.core.models.tidal.resources import Video
 
 # Minimal valid payload shared across tests
 BASE_VIDEO = {

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tiddl.core.download.paths import resolve_existing_path_case
+from tidakeep.core.download.paths import resolve_existing_path_case
 
 
 def test_resolve_existing_path_case_reuses_existing_directories(tmp_path: Path):

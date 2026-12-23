@@ -1,10 +1,10 @@
-# this is `config.toml` file, it is used to configure your tiddl app.
+# this is `config.toml` file, it is used to configure your tidakeep app.
 # if you don't create one on your machine, then app will use default settings.
 # this file must be saved as `config.toml` at APP_PATH which by default is in your home directory.
-# APP_PATH will be created when you install and run `tiddl` for the first time.
-# Windows: C:/users/<your_username>/.tiddl
-# Linux: ~/.tiddl
-# you can set custom APP_PATH by setting environment variable: `TIDDL_PATH`.
+# APP_PATH will be created when you install and run `tidakeep` for the first time.
+# Windows: C:/users/<your_username>/.tidakeep
+# Linux: ~/.tidakeep
+# you can set custom APP_PATH by setting environment variable: `TIDAKEEP_PATH`.
 
 # cache API requests, used for improving speed of Tidal endpoints calls, recommended to leave it true.
 # most of endpoints are cached for 1 hour, then they are called again.
@@ -20,7 +20,7 @@ debug = false
 
 
 [templates]
-# read more about file templating at https://github.com/oskvr37/tiddl/blob/main/docs/templating.md
+# read more about file templating at /docs/templating.md
 
 # if you don't specify the template for a resource
 # then default template will be used.
@@ -37,7 +37,7 @@ default = "{album.artist}/{album.title}/{item.title}"
 # low - 96 kbps, m4a
 # normal - 320 kbps, m4a
 # high - 16 bit, 44.1 kHz, flac
-# max - up to 24 bit, 192 kHz, flac 
+# max - up to 24 bit, 192 kHz, flac
 track_quality = "high"
 
 # sd - 360p
@@ -51,12 +51,12 @@ skip_existing = true
 # how many items will be downloaded at once, recommended to keep it low
 threads_count = 4
 
-# base download directory, by default it is set to your home directory / Music / tiddl
+# base download directory, by default it is set to your home directory / Music / tidakeep
 # download_path = ""
 
 # if you moved the downloaded files to other directory,
 # then you should specify the destination directory there.
-# otherwise `tiddl` will not detect them and `skip_existing` will not skip
+# otherwise `tidakeep` will not detect them and `skip_existing` will not skip
 # already downloaded files. by default scan path is set to your download path.
 # scan_path = ""
 
@@ -80,7 +80,7 @@ update_mtime = false
 # could be useful when data on Tidal has changed.
 rewrite_metadata = false
 
-# if this option is set to true, an .lrc file will be created alongside the 
+# if this option is set to true, an .lrc file will be created alongside the
 # track file with the same name
 write_lrc_file = false
 
@@ -128,9 +128,9 @@ size = 1280
 # (it will be set to proper size automatically)
 # by default allowed is set to empty []
 allowed = [
-  # "track",
-  # "album",
-  # "playlist"
+    # "track",
+    # "album",
+    # "playlist"
 ]
 
 

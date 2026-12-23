@@ -1,16 +1,8 @@
-# Tiddl (Fork)
+# TidaKeep
 
-> **Attribution Notice:**
-> This is a modified fork of [tiddl](https://github.com/oskvr37/tiddl), originally created by [oskvr37](https://github.com/oskvr37).
-> This project retains the original [Apache License 2.0](LICENSE). All credit for the foundational work goes to the original author.
+Download tracks and videos from Tidal with maximum quality. `tidakeep` is a CLI application and Python library.
 
-## About This Fork
-
-I am actively maintaining and updating this project to fit my personal workflow and needs. Community contributions are welcome. If you have bug fixes, feature requests, or improvements, feel free to open an issue or submit a Pull Request.
-
----
-
-Download tracks and videos from Tidal with maximum quality. `tiddl` is a CLI application written in Python.
+> **Forked from [tiddl](https://github.com/oskvr37/tiddl)** by [oskvr37](https://github.com/oskvr37). This fork has been substantially modified and is developed and versioned independently. It is not maintained or endorsed by the original author.
 
 > **Disclaimer:**
 > This app is for personal use only and is not affiliated with Tidal. Users must ensure their use complies with Tidal's terms of service and local copyright laws. Downloaded tracks are for personal use and may not be shared or redistributed. The developer assumes no responsibility for misuse of this app.
@@ -19,12 +11,22 @@ Download tracks and videos from Tidal with maximum quality. `tiddl` is a CLI app
 
 > **Important:** Make sure you have `ffmpeg` installed on your system, as it is required to convert downloaded tracks to the proper format.
 
+## Installation
+
+Requires Python 3.13 or newer and [`ffmpeg`](https://ffmpeg.org/download.html).
+
+```bash
+uv tool install tidakeep
+# or
+pip install tidakeep
+```
+
 ## Usage
 
-Run the app with the `tiddl` command:
+Run the app with the `tidakeep` or `tk` command:
 
-    $ tiddl --help
-     Usage: tiddl [OPTIONS] COMMAND [ARGS]...
+    $ tk --help
+     Usage: tk [OPTIONS] COMMAND [ARGS]...
 
     ┌─ Options ───────────────────────────────────────────────────────────────────┐
     │ --version                   <bool>  Show the version and exit.              │
@@ -48,7 +50,7 @@ Run the app with the `tiddl` command:
 Log in to the app with your Tidal account by running:
 
 ```bash
-tiddl auth login
+tk auth login
 ```
 
 Follow the on-screen instructions to complete the authentication process.
@@ -58,10 +60,10 @@ Follow the on-screen instructions to complete the authentication process.
 You can download tracks, videos, albums, artists, playlists, and mixes:
 
 ```bash
-tiddl download url <url>
+tk download url <url>
 ```
 
-> **Tip:** You don't have to paste full URLs. Shortened formats like `track/103805726` or `album/103805723` will also work. Run `tiddl download` to see all available download options.
+> **Tip:** You don't have to paste full URLs. Shortened formats like `track/103805726` or `album/103805723` will also work. Run `tk download` to see all available download options.
 
 ### Quality Options
 
@@ -91,15 +93,15 @@ For example, setting the output flag to `"{album.artist}/{album.title}/{item.num
 
 ## Configuration
 
-Configuration files are stored in your home directory by default (`~/.tiddl`).
+Configuration files are stored in your home directory by default (`~/.tidakeep`).
 You can (and should) create a `config.toml` file to customize the app's behavior. You can copy the [example config](docs/config.example.toml) to get started.
 
 ## Environment Variables
 
-- **`TIDDL_PATH`**: Set a custom path for the `tiddl` app directory.
-  _Example:_ `TIDDL_PATH=~/custom/tiddl tiddl auth login`
-- **`TIDDL_AUTH`**: Override default credentials if authentication stops working.
-  _Format:_ `TIDDL_AUTH=<CLIENT_ID>;<CLIENT_SECRET>`
+- **`TIDAKEEP_PATH`**: Set a custom path for the `tidakeep` app directory.
+  _Example:_ `TIDAKEEP_PATH=~/custom/tidakeep tk auth login`
+- **`TIDAKEEP_AUTH`**: Override default credentials if authentication stops working.
+  _Format:_ `TIDAKEEP_AUTH=<CLIENT_ID>;<CLIENT_SECRET>`
 
 ---
 
@@ -144,7 +146,7 @@ cli
      └─ api · auth · metadata · utils · protocols     (never import each other)
          └─ models
              └─ constants
-                 └─ types · exceptions                 (import nothing from tiddl)
+                 └─ types · exceptions                 (import nothing from tidakeep)
 ```
 
 A type belongs in the lowest layer that can hold it: everything it references
@@ -156,8 +158,8 @@ the type belongs there too.
 1.  Clone the repository:
 
 ```bash
-git clone https://github.com/jazzify/tiddl
-cd tiddl
+git clone https://github.com/jazzify/tidakeep
+cd tidakeep
 ```
 
 2.  Create and setup your development environment:

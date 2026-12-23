@@ -1,13 +1,13 @@
 import asyncio
 from pathlib import Path
 
-from examples.fetch_api import tiddl
-from tiddl.core.models.downloader import (
+from examples.fetch_api import tidakeep
+from tidakeep.core.models.downloader import (
     DownloadOptions,
     ItemPipelineOptions,
     PlanOptions,
 )
-from tiddl.core.utils.parse import parse_resource_string
+from tidakeep.core.utils.parse import parse_resource_string
 
 # run from the repository root: python -m examples.download_track
 
@@ -18,7 +18,7 @@ DOWNLOAD_PATH = Path.cwd() / "downloads"
 
 async def main() -> None:
     try:
-        await tiddl.download(
+        await tidakeep.download(
             [TRACK],
             download_options=DownloadOptions(
                 threads_count=4,
@@ -46,7 +46,7 @@ async def main() -> None:
             ),
         )
     finally:
-        await tiddl.aclose()
+        await tidakeep.aclose()
 
 
 if __name__ == "__main__":

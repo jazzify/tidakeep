@@ -3,14 +3,14 @@ import asyncio
 import pytest
 from pytest_mock import MockerFixture, MockType
 
-from tiddl.core.api.api import (
+from tidakeep.core.api.api import (
     METADATA_CACHE_TTL,
     Limits,
     TidalAPI,
     TidalClient,
 )
-from tiddl.core.exceptions import ApiErrorLyrics
-from tiddl.core.models.tidal.items import (
+from tidakeep.core.exceptions import ApiErrorLyrics
+from tidakeep.core.models.tidal.items import (
     AlbumItems,
     AlbumItemsCredits,
     ArtistAlbumsItems,
@@ -18,14 +18,14 @@ from tiddl.core.models.tidal.items import (
     PlaylistItems,
     Search,
 )
-from tiddl.core.models.tidal.resources import (
+from tidakeep.core.models.tidal.resources import (
     Album,
     Artist,
     Playlist,
     Track,
     Video,
 )
-from tiddl.core.models.tidal.responses import (
+from tidakeep.core.models.tidal.responses import (
     Favorites,
     SessionResponse,
     TrackLyrics,

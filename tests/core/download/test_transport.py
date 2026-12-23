@@ -3,7 +3,7 @@ from pathlib import Path
 
 from pytest_mock import MockerFixture
 
-from tiddl.core.download.transport import STREAM_TIMEOUT, stream_to_file
+from tidakeep.core.download.transport import STREAM_TIMEOUT, stream_to_file
 
 
 def _response(mocker: MockerFixture, chunks: list[bytes]):
@@ -49,7 +49,9 @@ def test_stream_to_file_uses_given_session(mocker: MockerFixture, tmp_path: Path
 
 
 def test_stream_to_file_does_not_create_session(mocker: MockerFixture, tmp_path: Path):
-    client_session = mocker.patch("tiddl.core.download.transport.aiohttp.ClientSession")
+    client_session = mocker.patch(
+        "tidakeep.core.download.transport.aiohttp.ClientSession"
+    )
     session = mocker.Mock()
     session.get.return_value = _response(mocker, [b"x"])
 

@@ -1,22 +1,22 @@
 import asyncio
 
-from tiddl.core.settings import get_app_path
-from tiddl.core.tiddl import Tiddl
+from tidakeep.core.settings import get_app_path
+from tidakeep.core.tidakeep import Tidakeep
 
 # run from the repository root: python -m examples.fetch_api
 
-# !! remember to be logged in, use `tiddl auth login`
-# it will save auth token in /home_directory/.tiddl/auth.json
+# !! remember to be logged in, use `tidakeep auth login`
+# it will save auth token in /home_directory/.tidakeep/auth.json
 #
-# `Tiddl` reads that file, caches requests in the same directory
+# `Tidakeep` reads that file, caches requests in the same directory
 # and refreshes the token on its own when it expires.
-# `tiddl.api` raises `AuthRequiredError` if you are not logged in.
+# `tidakeep.api` raises `AuthRequiredError` if you are not logged in.
 
-# `get_app_path()` is `~/.tiddl`, or the `TIDDL_PATH` environment variable
-tiddl = Tiddl.from_dir(get_app_path())
+# `get_app_path()` is `~/.tidakeep`, or the `TIDAKEEP_PATH` environment variable
+tidakeep = Tidakeep.from_dir(get_app_path())
 
 # every data from the api is a `pydantic` model
-api = tiddl.api
+api = tidakeep.api
 
 
 async def main() -> None:
@@ -26,9 +26,9 @@ async def main() -> None:
 
         print(f"session id: {session.sessionId}")
 
-        # see every available endpoint at `tiddl.core.api`
+        # see every available endpoint at `tidakeep.core.api`
     finally:
-        await tiddl.aclose()
+        await tidakeep.aclose()
 
 
 if __name__ == "__main__":

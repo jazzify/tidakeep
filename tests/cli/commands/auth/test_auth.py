@@ -4,11 +4,11 @@ from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
-from tiddl.cli.commands.auth import auth_command
-from tiddl.core.api.service import AuthService
-from tiddl.core.api.store import MemoryAuthStore
-from tiddl.core.exceptions import AuthClientError
-from tiddl.core.models.credentials import AuthData
+from tidakeep.cli.commands.auth import auth_command
+from tidakeep.core.api.service import AuthService
+from tidakeep.core.api.store import MemoryAuthStore
+from tidakeep.core.exceptions import AuthClientError
+from tidakeep.core.models.credentials import AuthData
 
 runner = CliRunner()
 
@@ -16,8 +16,8 @@ NOW = 1000
 
 
 def run(service: AuthService, args: list[str]):
-    """Run an auth command with `service` as the CLI's `Tiddl.auth`."""
-    with patch("tiddl.cli.state._tiddl", SimpleNamespace(auth=service)):
+    """Run an auth command with `service` as the CLI's `Tidakeep.auth`."""
+    with patch("tidakeep.cli.state._tidakeep", SimpleNamespace(auth=service)):
         return runner.invoke(auth_command, args)
 
 
@@ -71,7 +71,7 @@ def test_login_success():
     store = MemoryAuthStore()
     service = AuthService(store, api, clock=lambda: NOW, sleep=lambda _: None)
 
-    with patch("tiddl.cli.commands.auth.typer.launch") as mock_launch:
+    with patch("tidakeep.cli.commands.auth.typer.launch") as mock_launch:
         result = run(service, ["login"])
 
     mock_launch.assert_called_once_with("https://verify.uri")
@@ -93,7 +93,7 @@ def test_login_no_browser():
         MemoryAuthStore(), api, clock=lambda: NOW, sleep=lambda _: None
     )
 
-    with patch("tiddl.cli.commands.auth.typer.launch") as mock_launch:
+    with patch("tidakeep.cli.commands.auth.typer.launch") as mock_launch:
         result = run(service, ["login", "--no-browser"])
 
     mock_launch.assert_not_called()
@@ -109,7 +109,7 @@ def test_login_expired():
     store = MemoryAuthStore()
     service = AuthService(store, api, clock=lambda: NOW, sleep=lambda _: None)
 
-    with patch("tiddl.cli.commands.auth.typer.launch") as mock_launch:
+    with patch("tidakeep.cli.commands.auth.typer.launch") as mock_launch:
         result = run(service, ["login"])
 
     mock_launch.assert_called_once_with("https://verify.uri")

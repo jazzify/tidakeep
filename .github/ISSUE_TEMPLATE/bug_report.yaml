@@ -1,59 +1,61 @@
-name: Bug Report
-description: File a bug report.
-title: "🐛 "
+name: Bug report
+description: Report something that isn't working.
+title: "bug: "
 labels: ["bug"]
-assignees:
-  - oskvr37
 body:
-  - type: markdown
+  - type: checkboxes
+    id: checks
     attributes:
-      value: |
-        Thanks for taking the time to fill out this bug report!
-  - type: textarea
-    id: command
-    attributes:
-      label: What command was used?
-      placeholder: tiddl
-      render: shell
-      
+      label: Before you start
+      options:
+        - label: I searched existing issues and found no duplicate.
+          required: true
+        - label: I can reproduce this on the latest release.
+          required: true
   - type: textarea
     id: what-happened
     attributes:
       label: What happened?
-      description: Also tell us, what did you expect to happen?
-      placeholder: Tell us what you see!
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and steps to reproduce
+      placeholder: tidakeep download url album/103805723
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: tidakeep version
+      description: Output of `uv tool list` or `pip show tidakeep`.
     validations:
       required: true
   - type: dropdown
     id: python
     attributes:
       label: Python version
-      description: What version of Python are you using?
-      options:
-        - 3.13
-        - 3.14
-        - 3.15
-      default: 0
+      options: ["3.13", "3.14", "Other"]
     validations:
       required: true
   - type: dropdown
     id: os
     attributes:
-      label: What operating system are you using?
-      multiple: true
-      options:
-        - Windows
-        - Linux
-        - MacOS
-  - type: textarea
-    id: tiddl
-    attributes:
-      label: tiddl version
-      description: tiddl version you have installed
-      render: shell
+      label: Operating system
+      options: ["Linux", "macOS", "Windows", "Docker"]
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
       label: Relevant log output
-      description: Please copy and paste any relevant log output from `./tiddl/latest.log`.
+      description: Run with `--debug`, then copy from `latest.log` in the app folder (`~/.tidakeep`). Remove tokens, client secrets and personal details before pasting.
       render: shell

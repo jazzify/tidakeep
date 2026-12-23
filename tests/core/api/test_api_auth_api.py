@@ -3,8 +3,8 @@ from typing import Any
 import pytest
 from pytest_mock import MockerFixture
 
-from tiddl.core.api.auth import AuthAPI
-from tiddl.core.models.tidal.responses import (
+from tidakeep.core.api.auth import AuthAPI
+from tidakeep.core.models.tidal.responses import (
     AuthDeviceResponse,
     AuthResponse,
     AuthResponseWithRefresh,

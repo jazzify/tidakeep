@@ -1,4 +1,4 @@
-from tiddl.core.models.tidal.review import normalize_review_text
+from tidakeep.core.models.tidal.review import normalize_review_text
 
 
 def test_normalize_review_text():

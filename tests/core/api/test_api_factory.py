@@ -4,9 +4,9 @@ from types import SimpleNamespace
 import pytest
 from pytest_mock import MockerFixture
 
-from tiddl.core.api import AuthService, MemoryAuthStore, TidalAPI, create_api
-from tiddl.core.exceptions import AuthRequiredError
-from tiddl.core.models.credentials import AuthData
+from tidakeep.core.api import AuthService, MemoryAuthStore, TidalAPI, create_api
+from tidakeep.core.exceptions import AuthRequiredError
+from tidakeep.core.models.credentials import AuthData
 
 FULL = AuthData(
     token="tok",

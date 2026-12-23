@@ -6,10 +6,10 @@ from typing import Any
 
 from pytest_mock import MockerFixture
 
-from tiddl.core.download.planner import ResourcePlanner
-from tiddl.core.models.downloader import PlanOptions
-from tiddl.core.models.settings import Config
-from tiddl.core.models.tidal.resources import Album, TidalResource, Track, Video
+from tidakeep.core.download.planner import ResourcePlanner
+from tidakeep.core.models.downloader import PlanOptions
+from tidakeep.core.models.settings import Config
+from tidakeep.core.models.tidal.resources import Album, TidalResource, Track, Video
 
 TRACK_ID = 77662595
 ALBUM_ID = 465173294

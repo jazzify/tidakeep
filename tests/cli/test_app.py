@@ -2,7 +2,7 @@ from importlib.metadata import version as package_version
 
 from typer.testing import CliRunner
 
-from tiddl.cli.app import app
+from tidakeep.cli.app import app
 
 runner = CliRunner()
 
@@ -12,4 +12,4 @@ def test_version_option_reports_installed_version():
     result = runner.invoke(app, ["--version"])
 
     assert result.exit_code == 0
-    assert result.output.strip() == f"tiddl v{package_version('tiddl')}"
+    assert result.output.strip() == f"tidakeep v{package_version('tidakeep')}"

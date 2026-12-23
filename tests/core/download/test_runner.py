@@ -5,11 +5,11 @@ from typing import Any
 import pytest
 from pytest_mock import MockerFixture
 
-from tiddl.core.download.runner import DownloadRunner, run_plan
-from tiddl.core.models.cover import Cover
-from tiddl.core.models.plan import CoverJob, M3UJob, ResourcePlan, WorkItem
-from tiddl.core.models.settings import Config
-from tiddl.core.models.tidal.resources import Track
+from tidakeep.core.download.runner import DownloadRunner, run_plan
+from tidakeep.core.models.cover import Cover
+from tidakeep.core.models.plan import CoverJob, M3UJob, ResourcePlan, WorkItem
+from tidakeep.core.models.settings import Config
+from tidakeep.core.models.tidal.resources import Track
 
 TRACK_ID = 77662595
 
@@ -42,7 +42,7 @@ def _pipeline(mocker: MockerFixture, results: list[Any]) -> Any:
 def test_run_plan_routes_item_failures_and_writes_m3u(
     mocker: MockerFixture, tmp_path: Path
 ):
-    save_m3u = mocker.patch("tiddl.core.download.runner.save_m3u")
+    save_m3u = mocker.patch("tidakeep.core.download.runner.save_m3u")
     track = _track()
     failure = OSError("tagging failed")
     pipeline = _pipeline(mocker, [failure, (tmp_path / "b.flac", track)])
@@ -84,7 +84,7 @@ def test_run_plan_saves_cover_despite_item_failure(
 
 
 def test_run_plan_success_writes_all_items(mocker: MockerFixture, tmp_path: Path):
-    save_m3u = mocker.patch("tiddl.core.download.runner.save_m3u")
+    save_m3u = mocker.patch("tidakeep.core.download.runner.save_m3u")
     track = _track()
     result = (tmp_path / "a.flac", track)
     pipeline = _pipeline(mocker, [result, result])
@@ -104,7 +104,7 @@ def test_run_plan_success_writes_all_items(mocker: MockerFixture, tmp_path: Path
 
 
 def test_run_plan_reraises_when_sink_raises(mocker: MockerFixture, tmp_path: Path):
-    save_m3u = mocker.patch("tiddl.core.download.runner.save_m3u")
+    save_m3u = mocker.patch("tidakeep.core.download.runner.save_m3u")
     failure = OSError("tagging failed")
     pipeline = _pipeline(mocker, [failure])
     plan = ResourcePlan(
@@ -123,7 +123,7 @@ def test_run_plan_reraises_when_sink_raises(mocker: MockerFixture, tmp_path: Pat
 
 def test_runner_passes_sink_to_run_plan(mocker: MockerFixture, tmp_path: Path):
     run_plan_mock = mocker.patch(
-        "tiddl.core.download.runner.run_plan", new=mocker.AsyncMock()
+        "tidakeep.core.download.runner.run_plan", new=mocker.AsyncMock()
     )
     on_error = mocker.Mock()
     runner = DownloadRunner(

@@ -5,16 +5,16 @@ import pytest
 from pytest_mock import MockerFixture
 from typer.testing import CliRunner
 
-from tiddl.cli.app import app
-from tiddl.cli.settings import CONFIG
-from tiddl.core.api import AuthService, MemoryAuthStore
-from tiddl.core.models.credentials import AuthData
-from tiddl.core.models.tidal.resources import TidalResource
+from tidakeep.cli.app import app
+from tidakeep.cli.settings import CONFIG
+from tidakeep.core.api import AuthService, MemoryAuthStore
+from tidakeep.core.models.credentials import AuthData
+from tidakeep.core.models.tidal.resources import TidalResource
 
 runner = CliRunner()
 
 
-def _logged_in_tiddl(mocker: MockerFixture) -> SimpleNamespace:
+def _logged_in_tidakeep(mocker: MockerFixture) -> SimpleNamespace:
     logged_in = AuthData(
         token="t",
         refresh_token="r",
@@ -22,24 +22,24 @@ def _logged_in_tiddl(mocker: MockerFixture) -> SimpleNamespace:
         country_code="US",
         expires_at=int(time()) + 3600,
     )
-    tiddl = SimpleNamespace(
+    tidakeep = SimpleNamespace(
         auth=AuthService(MemoryAuthStore(logged_in), mocker.Mock()),
         download=mocker.AsyncMock(),
         aclose=mocker.AsyncMock(),
     )
-    mocker.patch("tiddl.cli.commands.auth.get_tiddl", return_value=tiddl)
+    mocker.patch("tidakeep.cli.commands.auth.get_tidakeep", return_value=tidakeep)
     mocker.patch(
-        "tiddl.cli.commands.download.command.get_authenticated_tiddl",
-        return_value=tiddl,
+        "tidakeep.cli.commands.download.command.get_authenticated_tidakeep",
+        return_value=tidakeep,
     )
-    return tiddl
+    return tidakeep
 
 
-def test_download_url_goes_through_tiddl(mocker: MockerFixture):
-    """`tiddl download url ...` works without any click context object."""
+def test_download_url_goes_through_tidakeep(mocker: MockerFixture):
+    """`tidakeep download url ...` works without any click context object."""
 
-    tiddl = _logged_in_tiddl(mocker)
-    init = mocker.patch("tiddl.cli.app.init_tiddl")
+    tidakeep = _logged_in_tidakeep(mocker)
+    init = mocker.patch("tidakeep.cli.app.init_tidakeep")
 
     result = runner.invoke(
         app, ["--omit-cache", "download", "-q", "high", "url", "track/1"]
@@ -48,8 +48,8 @@ def test_download_url_goes_through_tiddl(mocker: MockerFixture):
     assert result.exit_code == 0, result.output
     init.assert_called_once_with(omit_cache=True, debug=False)
 
-    tiddl.download.assert_awaited_once()
-    args, kwargs = tiddl.download.call_args
+    tidakeep.download.assert_awaited_once()
+    args, kwargs = tidakeep.download.call_args
     assert args[0] == [TidalResource(id="1", type="track")]
     assert kwargs["download_options"].track_quality == "high"
     assert kwargs["plan_options"].track_quality == "high"
@@ -66,30 +66,30 @@ def test_download_skip_existing_passes_positive_semantics(
 ):
     """`--no-skip` flips once at the CLI boundary; options stay positive."""
 
-    tiddl = _logged_in_tiddl(mocker)
-    mocker.patch("tiddl.cli.app.init_tiddl")
+    tidakeep = _logged_in_tidakeep(mocker)
+    mocker.patch("tidakeep.cli.app.init_tidakeep")
 
     result = runner.invoke(app, ["download", *flag, "url", "track/1"])
 
     assert result.exit_code == 0, result.output
-    _, kwargs = tiddl.download.call_args
+    _, kwargs = tidakeep.download.call_args
     assert kwargs["download_options"].skip_existing is expected
 
 
 def test_download_stops_when_not_logged_in(mocker: MockerFixture):
-    tiddl = SimpleNamespace(
+    tidakeep = SimpleNamespace(
         auth=AuthService(MemoryAuthStore(), mocker.Mock()),
         download=mocker.AsyncMock(),
         aclose=mocker.AsyncMock(),
     )
-    mocker.patch("tiddl.cli.app.init_tiddl")
-    mocker.patch("tiddl.cli.commands.auth.get_tiddl", return_value=tiddl)
+    mocker.patch("tidakeep.cli.app.init_tidakeep")
+    mocker.patch("tidakeep.cli.commands.auth.get_tidakeep", return_value=tidakeep)
     mocker.patch(
-        "tiddl.cli.commands.download.command.get_authenticated_tiddl",
-        return_value=tiddl,
+        "tidakeep.cli.commands.download.command.get_authenticated_tidakeep",
+        return_value=tidakeep,
     )
 
     result = runner.invoke(app, ["download", "url", "track/1"])
 
     assert "Not logged in." in result.output
-    tiddl.download.assert_not_awaited()
+    tidakeep.download.assert_not_awaited()

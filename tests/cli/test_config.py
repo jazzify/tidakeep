@@ -2,9 +2,9 @@ from pathlib import Path
 
 from pytest import raises
 
-from tiddl.core.constants import CONFIG_FILENAME
-from tiddl.core.models.settings import Config
-from tiddl.core.settings import load_config_file
+from tidakeep.core.constants import CONFIG_FILENAME
+from tidakeep.core.models.settings import Config
+from tidakeep.core.settings import load_config_file
 
 
 def write_config(tmp_path: Path, content: str) -> Path:

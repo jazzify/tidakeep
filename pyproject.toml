@@ -2,13 +2,16 @@
 requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools.packages.find]
+include = ["tidakeep*"]
+
 [project]
-name = "tiddl"
-version = "3.4.4"
+name = "tidakeep"
+version = "1.0.1"
 description = "Download Tidal tracks with CLI downloader."
 readme = "README.md"
 requires-python = ">=3.13"
-authors = [{ name = "oskvr37" }, { name = "jazzify" }]
+authors = [{ name = "jazzify" }]
 classifiers = [
     "Environment :: Console",
     "Programming Language :: Python :: 3",
@@ -38,10 +41,11 @@ dev = [
 ]
 
 [project.urls]
-homepage = "https://github.com/jazzify/tiddl"
+homepage = "https://github.com/jazzify/tidakeep"
 
 [project.scripts]
-tiddl = "tiddl.cli.app:app"
+tidakeep = "tidakeep.cli.app:app"
+tk = "tidakeep.cli.app:app"
 
 [tool.coverage.run]
 omit = ["*/models/*", "*/models.py"]
@@ -54,24 +58,24 @@ version_provider = "uv"
 update_changelog_on_bump = true
 
 [tool.importlinter]
-root_package = "tiddl"
+root_package = "tidakeep"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Layers: each layer only imports from the ones below it"
 type = "layers"
 layers = [
-    "tiddl.cli",
-    "tiddl.core.tiddl",
-    "tiddl.core.download",
-    "tiddl.core.api | tiddl.core.metadata | tiddl.core.utils | tiddl.core.protocols",
-    "tiddl.core.models",
-    "tiddl.core.constants",
-    "tiddl.core.types | tiddl.core.exceptions",
+    "tidakeep.cli",
+    "tidakeep.core.tidakeep",
+    "tidakeep.core.download",
+    "tidakeep.core.api | tidakeep.core.metadata | tidakeep.core.utils | tidakeep.core.protocols",
+    "tidakeep.core.models",
+    "tidakeep.core.constants",
+    "tidakeep.core.types | tidakeep.core.exceptions",
 ]
 
 [[tool.importlinter.contracts]]
 name = "core never depends on the CLI or its libraries"
 type = "forbidden"
-source_modules = ["tiddl.core"]
-forbidden_modules = ["tiddl.cli", "typer", "rich"]
+source_modules = ["tidakeep.core"]
+forbidden_modules = ["tidakeep.cli", "typer", "rich"]

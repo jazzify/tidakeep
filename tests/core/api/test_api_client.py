@@ -9,8 +9,8 @@ import pytest
 from pydantic import BaseModel
 from pytest_mock import MockerFixture
 
-from tiddl.core.api.client import REQUEST_TIMEOUT, TidalClient
-from tiddl.core.exceptions import ApiError
+from tidakeep.core.api.client import REQUEST_TIMEOUT, TidalClient
+from tidakeep.core.exceptions import ApiError
 
 
 class DummyModel(BaseModel):
@@ -86,7 +86,7 @@ def test_omit_cache_flag(mocker: MockerFixture, tmp_path: Path, omit_cache: bool
 
 
 def test_session_created_lazily_and_closed(mocker: MockerFixture, tmp_path: Path):
-    mock_session_cls = mocker.patch("tiddl.core.api.client.aiohttp.ClientSession")
+    mock_session_cls = mocker.patch("tidakeep.core.api.client.aiohttp.ClientSession")
     mock_session = mock_session_cls.return_value
     mock_session.closed = False
     mock_session.close = mocker.AsyncMock()
@@ -111,8 +111,8 @@ def test_get_session_returns_shared_session(mocker: MockerFixture, tmp_path: Pat
 
 
 def test_fetch_success_caches_and_dumps_debug(mocker: MockerFixture, tmp_path: Path):
-    mocker.patch("tiddl.core.api.client.API_URL", "https://api.test")
-    mocker.patch("tiddl.core.api.client.restrict_to_owner")
+    mocker.patch("tidakeep.core.api.client.API_URL", "https://api.test")
+    mocker.patch("tidakeep.core.api.client.restrict_to_owner")
 
     async def run():
         client, session = _make_client(mocker, tmp_path, debug_path=tmp_path)
@@ -157,9 +157,9 @@ def test_fetch_success_caches_and_dumps_debug(mocker: MockerFixture, tmp_path: P
 def test_debug_dumps_do_not_collide_and_restrict_directory(
     mocker: MockerFixture, tmp_path: Path
 ):
-    mocker.patch("tiddl.core.api.client.API_URL", "https://api.test")
-    mocker.patch("tiddl.core.api.client.time_ns", side_effect=[1, 2])
-    restrict = mocker.patch("tiddl.core.api.client.restrict_to_owner")
+    mocker.patch("tidakeep.core.api.client.API_URL", "https://api.test")
+    mocker.patch("tidakeep.core.api.client.time_ns", side_effect=[1, 2])
+    restrict = mocker.patch("tidakeep.core.api.client.restrict_to_owner")
     debug_dir = tmp_path / "debug"
 
     async def run():

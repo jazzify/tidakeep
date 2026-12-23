@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from pytest_mock import MockerFixture
 
-from tiddl.core.api.service import (
+from tidakeep.core.api.service import (
     AuthService,
     LoginDone,
     LoginExpired,
@@ -11,9 +11,9 @@ from tiddl.core.api.service import (
     LogoutStatus,
     RefreshStatus,
 )
-from tiddl.core.api.store import MemoryAuthStore
-from tiddl.core.exceptions import AuthClientError, AuthRequiredError
-from tiddl.core.models.credentials import AuthData
+from tidakeep.core.api.store import MemoryAuthStore
+from tidakeep.core.exceptions import AuthClientError, AuthRequiredError
+from tidakeep.core.models.credentials import AuthData
 
 NOW = 1000
 

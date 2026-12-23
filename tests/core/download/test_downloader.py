@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 from pytest_mock import MockerFixture
 
-from tiddl.core.download.downloader import Downloader
-from tiddl.core.models.downloader import DownloadOptions
-from tiddl.core.models.tidal.items import Track
+from tidakeep.core.download.downloader import Downloader
+from tidakeep.core.models.downloader import DownloadOptions
+from tidakeep.core.models.tidal.items import Track
 
 
 def _options(tmp_path: Path) -> DownloadOptions:
@@ -30,11 +30,11 @@ def test_download_reuses_api_client_session(mocker: MockerFixture, tmp_path: Pat
     api.client.get_session.return_value = session
 
     mocker.patch(
-        "tiddl.core.download.downloader.parse_track_stream",
+        "tidakeep.core.download.downloader.parse_track_stream",
         return_value=(["https://stream"], ".m4a"),
     )
     stream = mocker.patch(
-        "tiddl.core.download.downloader.stream_to_file", new=mocker.AsyncMock()
+        "tidakeep.core.download.downloader.stream_to_file", new=mocker.AsyncMock()
     )
 
     downloader = Downloader(api, _options(tmp_path))

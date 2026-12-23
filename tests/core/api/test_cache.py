@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from tiddl.core.api.cache import HttpCache
+from tidakeep.core.api.cache import HttpCache
 
 
 def test_no_file_until_first_use(tmp_path: Path):

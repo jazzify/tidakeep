@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from tiddl.core.constants import APP_DIR_NAME, ENV_APP_PATH, VERSION
-from tiddl.core.settings import get_app_path
+from tidakeep.core.constants import APP_DIR_NAME, ENV_APP_PATH, VERSION
+from tidakeep.core.settings import get_app_path
 
 
 def test_env_key_overrides(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
@@ -24,4 +24,4 @@ def test_default_path_if_unset(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_version_derives_from_package_metadata():
-    assert VERSION == f"v{package_version('tiddl')}"
+    assert VERSION == f"v{package_version('tidakeep')}"

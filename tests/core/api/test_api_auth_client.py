@@ -1,12 +1,12 @@
 import pytest
 from pytest_mock import MockerFixture
 
-from tiddl.core.api.auth import AuthClient
-from tiddl.core.exceptions import AuthClientError
+from tidakeep.core.api.auth import AuthClient
+from tidakeep.core.exceptions import AuthClientError
 
 
 def test_get_device_auth_calls_request(mocker: MockerFixture):
-    mock_request = mocker.patch("tiddl.core.api.auth.request")
+    mock_request = mocker.patch("tidakeep.core.api.auth.request")
 
     data = {"device_code": "abc"}
     mock_response = mocker.Mock()
@@ -26,7 +26,7 @@ def test_get_device_auth_calls_request(mocker: MockerFixture):
 
 
 def test_get_auth_returns_json_on_200(mocker: MockerFixture):
-    mock_request = mocker.patch("tiddl.core.api.auth.request")
+    mock_request = mocker.patch("tidakeep.core.api.auth.request")
     mock_response = mocker.Mock()
     mock_response.status_code = 200
     mock_response.json.return_value = {
@@ -57,7 +57,7 @@ def test_get_auth_returns_json_on_200(mocker: MockerFixture):
 
 
 def test_get_auth_raises_on_non_200(mocker: MockerFixture):
-    mock_request = mocker.patch("tiddl.core.api.auth.request")
+    mock_request = mocker.patch("tidakeep.core.api.auth.request")
     mock_response = mocker.Mock()
     mock_response.status_code = 400
     mock_response.json.return_value = {
@@ -87,7 +87,7 @@ def test_get_auth_raises_on_non_200(mocker: MockerFixture):
 
 
 def test_refresh_token(mocker: MockerFixture):
-    mock_request = mocker.patch("tiddl.core.api.auth.request")
+    mock_request = mocker.patch("tidakeep.core.api.auth.request")
 
     mock_response = mocker.Mock()
     mock_response.status_code = 400
@@ -117,7 +117,7 @@ def test_refresh_token(mocker: MockerFixture):
 
 
 def test_logout_token(mocker: MockerFixture):
-    mock_request = mocker.patch("tiddl.core.api.auth.request")
+    mock_request = mocker.patch("tidakeep.core.api.auth.request")
 
     client = AuthClient()
     client.logout_token("token")

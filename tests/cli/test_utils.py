@@ -1,8 +1,8 @@
 import pytest
 
-from tiddl.core.models.tidal.resources import TidalResource
-from tiddl.core.types import ResourceTypeLiteral
-from tiddl.core.utils.parse import parse_resource_string
+from tidakeep.core.models.tidal.resources import TidalResource
+from tidakeep.core.types import ResourceTypeLiteral
+from tidakeep.core.utils.parse import parse_resource_string
 
 valid_test_data = [
     ("track", "12345"),

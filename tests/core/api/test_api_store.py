@@ -6,9 +6,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tiddl.core.api.store import FileAuthStore, MemoryAuthStore
-from tiddl.core.constants import FILE_WRITE_MODE
-from tiddl.core.models.credentials import AuthData
+from tidakeep.core.api.store import FileAuthStore, MemoryAuthStore
+from tidakeep.core.constants import FILE_WRITE_MODE
+from tidakeep.core.models.credentials import AuthData
 
 AUTH = AuthData(
     token="token",
@@ -46,7 +46,7 @@ def test_file_store_invalid_file_is_moved_aside(tmp_path: Path, caplog):
 def test_save_survives_permission_hardening_failure(tmp_path: Path, mocker, caplog):
     file = tmp_path / "auth.json"
     store = FileAuthStore(file)
-    mocker.patch("tiddl.core.api.permissions.sys.platform", "win32")
+    mocker.patch("tidakeep.core.api.permissions.sys.platform", "win32")
     mocker.patch("subprocess.run", side_effect=OSError("icacls unavailable"))
 
     with caplog.at_level(logging.WARNING):

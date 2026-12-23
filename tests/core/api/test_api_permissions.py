@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tiddl.core.api.permissions import restrict_to_owner
+from tidakeep.core.api.permissions import restrict_to_owner
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
@@ -29,14 +29,14 @@ def test_restrict_directory_on_posix(tmp_path: Path):
 
 
 def _use_windows(mocker):
-    mocker.patch("tiddl.core.api.permissions.sys.platform", "win32")
+    mocker.patch("tidakeep.core.api.permissions.sys.platform", "win32")
 
 
 def test_windows_file_acl_is_owner_only(tmp_path: Path, mocker):
     _use_windows(mocker)
     file = tmp_path / "auth.json"
     file.touch()
-    mocker.patch("tiddl.core.api.permissions.getpass.getuser", return_value="alice")
+    mocker.patch("tidakeep.core.api.permissions.getpass.getuser", return_value="alice")
     run = mocker.patch("subprocess.run")
     restrict_to_owner(file)
     assert run.call_args.args[0] == [
@@ -52,7 +52,7 @@ def test_windows_directory_acl_is_inheritable(tmp_path: Path, mocker):
     _use_windows(mocker)
     directory = tmp_path / "debug"
     directory.mkdir()
-    mocker.patch("tiddl.core.api.permissions.getpass.getuser", return_value="alice")
+    mocker.patch("tidakeep.core.api.permissions.getpass.getuser", return_value="alice")
     run = mocker.patch("subprocess.run")
     restrict_to_owner(directory)
     assert run.call_args.args[0][-1] == "alice:(OI)(CI)F"

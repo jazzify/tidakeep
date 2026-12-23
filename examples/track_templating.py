@@ -1,7 +1,7 @@
 import asyncio
 
-from examples.fetch_api import api, tiddl
-from tiddl.core.utils.template import format_template
+from examples.fetch_api import api, tidakeep
+from tidakeep.core.utils.template import format_template
 
 # run from the repository root: python -m examples.track_templating
 
@@ -32,7 +32,7 @@ async def main() -> None:
                 )
             )
     finally:
-        await tiddl.aclose()
+        await tidakeep.aclose()
 
 
 if __name__ == "__main__":

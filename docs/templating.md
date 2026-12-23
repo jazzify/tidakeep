@@ -81,7 +81,7 @@ Each object type exposes fields you can use inside templates.
 > [!NOTE]
 > Tidal API does not provide full album data for playlist tracks,
 > if you are downloading a playlist with template that contains `{album...}`,
-> then `tiddl` is making additional request to the API to fetch album data for a track.
+> then `tidakeep` is making additional request to the API to fetch album data for a track.
 > The download may take a little longer but it's not a big deal - just one more request for every playlist track.
 > If there are multiple tracks from the same album, then the album data is cached locally,
 > and there is only one request per album. Related issue: #217
@@ -152,4 +152,4 @@ If no specific template is set, the `default` one is used.
 
 ## 🖥️ Source Code
 
-Source code is located at [`/tiddl/core/utils/format.py`](/tiddl/core/utils/format.py)
+Source code is located at [`/tidakeep/core/utils/format.py`](/tidakeep/core/utils/format.py)

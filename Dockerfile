@@ -1,7 +1,7 @@
 # --- Optimised Layer Caching --- #
 # Layer 1 (ffmpeg) will never regenerate
 # Layer 2 (pip install) will regenerate if pyproject.toml is changed
-# Layer 3 (build & install tiddl), rengerates on any code change
+# Layer 3 (build & install tidakeep), rengerates on any code change
 
 FROM python:alpine
 WORKDIR /root
@@ -12,7 +12,7 @@ RUN apk add --no-cache ffmpeg
 # -- Layer 2 - pip install depenencies (remains cached unless pyproject.toml changes) --
 # Exports 'depenencies' from pyproject.toml formatted to requirements.txt format, pipelined to pip install
 COPY pyproject.toml .
-RUN python -c "import tomllib; f=open('pyproject.toml','rb'); print('\n'.join(tomllib.load(f)['project']['dependencies']))" | xargs pip install 
+RUN python -c "import tomllib; f=open('pyproject.toml','rb'); print('\n'.join(tomllib.load(f)['project']['dependencies']))" | xargs pip install
 
 # -- Layer 3 - Uncached layer (regenerates anytime a new build is released) --
 COPY . .

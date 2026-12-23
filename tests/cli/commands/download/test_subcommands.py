@@ -3,14 +3,14 @@ from types import SimpleNamespace
 import pytest
 from pytest_mock import MockerFixture
 
-from tiddl.cli.commands.download.subcommands.fav import fav
-from tiddl.cli.commands.download.subcommands.search import search
-from tiddl.core.models.tidal.resources import TidalResource
+from tidakeep.cli.commands.download.subcommands.fav import fav
+from tidakeep.cli.commands.download.subcommands.search import search
+from tidakeep.core.models.tidal.resources import TidalResource
 
 
 @pytest.fixture
-def tiddl(mocker: MockerFixture):
-    """A fake `Tiddl` that is returned to every subcommand."""
+def tidakeep(mocker: MockerFixture):
+    """A fake `Tidakeep` that is returned to every subcommand."""
     fake = SimpleNamespace(
         api=SimpleNamespace(
             get_favorites=mocker.AsyncMock(),
@@ -20,19 +20,19 @@ def tiddl(mocker: MockerFixture):
     )
     for module in ("fav", "search"):
         mocker.patch(
-            f"tiddl.cli.commands.download.subcommands.{module}.get_authenticated_tiddl",
+            f"tidakeep.cli.commands.download.subcommands.{module}.get_authenticated_tidakeep",
             return_value=fake,
         )
     return fake
 
 
-def test_fav_returns_resources_from_the_api(tiddl, mocker: MockerFixture):
+def test_fav_returns_resources_from_the_api(tidakeep, mocker: MockerFixture):
     favorites = mocker.MagicMock()
     favorites.model_dump.return_value = {
         "TRACK": ["1", "2"],
         "ALBUM": ["3"],
     }
-    tiddl.api.get_favorites.return_value = favorites
+    tidakeep.api.get_favorites.return_value = favorites
 
     resources = fav(TYPES=["track", "album"])
 
@@ -43,13 +43,13 @@ def test_fav_returns_resources_from_the_api(tiddl, mocker: MockerFixture):
     ]
 
 
-def test_search_quits_without_resources(tiddl, mocker: MockerFixture):
-    results = tiddl.api.get_search.return_value
+def test_search_quits_without_resources(tidakeep, mocker: MockerFixture):
+    results = tidakeep.api.get_search.return_value
     results.topHit = None
     for name in ("artists", "albums", "playlists", "tracks", "videos"):
         getattr(results, name).items = []
     mocker.patch(
-        "tiddl.cli.commands.download.subcommands.search.console.input",
+        "tidakeep.cli.commands.download.subcommands.search.console.input",
         return_value="q",
     )
 
@@ -62,5 +62,5 @@ def test_search_quits_without_resources(tiddl, mocker: MockerFixture):
         )
         == []
     )
-    tiddl.api.get_search.assert_awaited_once_with(query="radiohead")
-    tiddl.aclose.assert_awaited_once()
+    tidakeep.api.get_search.assert_awaited_once_with(query="radiohead")
+    tidakeep.aclose.assert_awaited_once()
