@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from tidakeep.core.api.api import TidalAPI
-from tidakeep.core.api.client import TidalClient
 from tidakeep.core.api.service import AuthService
+from tidakeep.core.clients.tidal import TidalClient
 
 
 def create_api(

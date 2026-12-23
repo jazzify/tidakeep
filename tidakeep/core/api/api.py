@@ -1,3 +1,4 @@
+from tidakeep.core.clients.tidal import TidalClient
 from tidakeep.core.exceptions import ApiErrorLyrics
 from tidakeep.core.models.tidal.items import (
     Album,
@@ -22,8 +23,6 @@ from tidakeep.core.models.tidal.responses import (
 )
 from tidakeep.core.models.tidal.review import AlbumReview
 from tidakeep.core.types import ID, ArtistAlbumsFilter, StreamVideoQuality, TrackQuality
-
-from .client import TidalClient
 
 METADATA_CACHE_TTL = 3600
 

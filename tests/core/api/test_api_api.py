@@ -7,8 +7,8 @@ from tidakeep.core.api.api import (
     METADATA_CACHE_TTL,
     Limits,
     TidalAPI,
-    TidalClient,
 )
+from tidakeep.core.clients.tidal import TidalClient
 from tidakeep.core.exceptions import ApiErrorLyrics
 from tidakeep.core.models.tidal.items import (
     AlbumItems,

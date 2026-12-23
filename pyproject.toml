@@ -8,7 +8,7 @@ include = ["tidakeep*"]
 [project]
 name = "tidakeep"
 version = "1.0.1"
-description = "Download Tidal tracks with CLI downloader."
+description = "CLI to download Tidal tracks and videos with master quality."
 readme = "README.md"
 requires-python = ">=3.13"
 authors = [{ name = "jazzify" }]

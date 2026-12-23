@@ -62,6 +62,9 @@ RETRY_DELAY = 2
 # Client
 ENV_AUTH = "TIDAKEEP_AUTH"
 AUTH_URL = "https://auth.tidal.com/v1/oauth2"
+ANDROID_CLIENT_ID = "6BDSRdpK9hqEBTgU"
+ANDROID_REDIRECT_URI = "https://tidal.com/android/login/auth"
+ANDROID_LOGIN_URL = "https://login.tidal.com/authorize"
 BASE64_DEVICE_AUTH = "NE4zbjZRMXg5NUxMNUs3cDtvS09YZkpXMzcxY1g2eGFaMFB5aGdHTkJkTkxsQlpkNEFLS1lvdWdNamlrPQ=="
 # Parse
 DOLBY_CODECS = ["eac3", "ac4"]
