@@ -4,7 +4,11 @@ name: Push Docker Image to ghcr.io
 on:
   release:
     types: [published]
-  workflow_dispatch: # Allow for manual push so I can test it
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Image version tag
+        required: true
 
 jobs:
   build:
@@ -35,5 +39,5 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/tiddl:${{ github.event.release.tag_name }}
-            ghcr.io/${{ github.repository_owner }}/tiddl:latest
+            ghcr.io/${{ github.repository_owner }}/tidakeep:${{ github.event.release.tag_name || inputs.version }}
+            ghcr.io/${{ github.repository_owner }}/tidakeep:latest
