@@ -9,7 +9,7 @@ hooks = [
     { id = "trailing-whitespace" },
     { id = "mixed-line-ending", args = [
         "--fix=lf",
-    ] },
+    ], exclude = '^(pyproject\.toml|uv\.lock|CHANGELOG\.md)$' },
     { id = "check-merge-conflict", args = [
         "--assume-in-merge",
     ] },
