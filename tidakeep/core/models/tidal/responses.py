@@ -67,6 +67,20 @@ class TrackLyrics(BaseModel):
     trackId: int
 
 
+class AuthTokenResponse(BaseModel):
+    """Token response used by the Android PKCE flow.
+    Unlike the device-code response it does not contain the full user object,
+    so user id/country code are fetched separately from the sessions endpoint.
+    """
+
+    access_token: str
+    expires_in: int
+    refresh_token: str | None = None
+    token_type: str | None = None
+    scope: str | None = None
+    user_id: int | None = None
+
+
 class AuthResponse(BaseModel):
     class User(BaseModel):
         userId: int

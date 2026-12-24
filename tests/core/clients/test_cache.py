@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from tidakeep.core.api.cache import HttpCache
+from tidakeep.core.clients.cache import HttpCache
 
 
 def test_no_file_until_first_use(tmp_path: Path):

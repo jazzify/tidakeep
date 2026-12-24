@@ -5,9 +5,9 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
-from tidakeep.core.api.permissions import restrict_to_owner
 from tidakeep.core.constants import FILE_WRITE_FLAGS, FILE_WRITE_MODE
 from tidakeep.core.models.credentials import AuthData
+from tidakeep.core.utils.permissions import restrict_to_owner
 
 log = getLogger(__name__)
 

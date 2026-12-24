@@ -9,11 +9,11 @@ from typing import Any
 
 import aiohttp
 
-from tidakeep.core.api.cache import HttpCache
-from tidakeep.core.api.permissions import restrict_to_owner
+from tidakeep.core.clients.cache import HttpCache
 from tidakeep.core.constants import API_URL, MAX_RETRIES, RETRY_DELAY
 from tidakeep.core.exceptions import ApiError
 from tidakeep.core.types import T
+from tidakeep.core.utils.permissions import restrict_to_owner
 
 log = getLogger(__name__)
 

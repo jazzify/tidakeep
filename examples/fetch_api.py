@@ -6,6 +6,7 @@ from tidakeep.core.tidakeep import Tidakeep
 # run from the repository root: python -m examples.fetch_api
 
 # !! remember to be logged in, use `tidakeep auth login`
+# (or `tidakeep auth login --android` for 24-bit Hi-Res quality)
 # it will save auth token in /home_directory/.tidakeep/auth.json
 #
 # `Tidakeep` reads that file, caches requests in the same directory

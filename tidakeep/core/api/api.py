@@ -1,5 +1,8 @@
+import logging
+
 from tidakeep.core.clients.tidal import TidalClient
-from tidakeep.core.exceptions import ApiErrorLyrics
+from tidakeep.core.constants import TRACK_QUALITY_LADDER
+from tidakeep.core.exceptions import ApiError, ApiErrorLyrics
 from tidakeep.core.models.tidal.items import (
     Album,
     AlbumItems,
@@ -23,6 +26,8 @@ from tidakeep.core.models.tidal.responses import (
 )
 from tidakeep.core.models.tidal.review import AlbumReview
 from tidakeep.core.types import ID, ArtistAlbumsFilter, StreamVideoQuality, TrackQuality
+
+log = logging.getLogger("tidakeep")
 
 METADATA_CACHE_TTL = 3600
 
@@ -218,15 +223,27 @@ class TidalAPI:
     async def get_track_stream(
         self, track_id: ID, quality: TrackQuality
     ) -> TrackStream:
-        return await self.client.fetch(
-            TrackStream,
-            f"tracks/{track_id}/playbackinfopostpaywall",
-            {
-                "audioquality": quality,
-                "playbackmode": "STREAM",
-                "assetpresentation": "FULL",
-            },
-        )
+        quality_ladder = TRACK_QUALITY_LADDER[TRACK_QUALITY_LADDER.index(quality) :]
+        for index, audio_quality in enumerate(quality_ladder):
+            try:
+                stream = await self.client.fetch(
+                    TrackStream,
+                    f"tracks/{track_id}/playbackinfopostpaywall",
+                    {
+                        "audioquality": audio_quality,
+                        "playbackmode": "STREAM",
+                        "assetpresentation": "FULL",
+                    },
+                )
+                break
+            except ApiError as e:
+                if (
+                    index == (len(quality_ladder) - 1)
+                    or "not found" in str(e.user_message).lower()
+                ):
+                    log.debug(e)
+                    raise
+        return stream
 
     async def get_video(self, video_id: ID) -> Video:
         return await self.client.fetch(

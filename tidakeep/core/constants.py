@@ -44,6 +44,12 @@ RESULT_MESSAGE: dict[DownloadStatus, str] = {
 }
 
 ### Core
+TRACK_QUALITY_LADDER: tuple[TrackQuality, ...] = (
+    "HI_RES_LOSSLESS",
+    "LOSSLESS",
+    "HIGH",
+    "LOW",
+)
 QUALITIES_TRACK: dict[ChoiceQualityTrack, TrackQuality] = {
     "low": "LOW",
     "high": "HIGH",
@@ -66,6 +72,8 @@ ANDROID_CLIENT_ID = "6BDSRdpK9hqEBTgU"
 ANDROID_REDIRECT_URI = "https://tidal.com/android/login/auth"
 ANDROID_LOGIN_URL = "https://login.tidal.com/authorize"
 BASE64_DEVICE_AUTH = "NE4zbjZRMXg5NUxMNUs3cDtvS09YZkpXMzcxY1g2eGFaMFB5aGdHTkJkTkxsQlpkNEFLS1lvdWdNamlrPQ=="
+AUTH_METHOD_DEVICE = "device"
+AUTH_METHOD_ANDROID = "android"
 # Parse
 DOLBY_CODECS = ["eac3", "ac4"]
 # Auth

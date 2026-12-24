@@ -8,6 +8,8 @@ from tidakeep.core.models.tidal.responses import (
     AuthDeviceResponse,
     AuthResponse,
     AuthResponseWithRefresh,
+    AuthTokenResponse,
+    SessionResponse,
 )
 
 
@@ -70,9 +72,41 @@ def mock_auth_client(mocker: MockerFixture) -> Any:
     return client
 
 
+@pytest.fixture
+def mock_android_client(mocker: MockerFixture) -> Any:
+    client = mocker.Mock()
+
+    client.get_auth_url.return_value = ("https://login.uri", "verifier")
+    client.get_auth.return_value = {
+        "access_token": "androidtoken",
+        "refresh_token": "androidrefresh",
+        "expires_in": 3600,
+    }
+    client.get_session.return_value = {
+        "sessionId": "sid",
+        "userId": 7,
+        "countryCode": "CO",
+        "channelId": 0,
+        "partnerId": 0,
+        "client": {
+            "id": 1,
+            "name": "android",
+            "authorizedForOffline": False,
+            "authorizedForOfflineDate": None,
+        },
+    }
+    client.refresh_token.return_value = {
+        "access_token": "refreshed",
+        "refresh_token": "rotated",
+        "expires_in": 3600,
+    }
+
+    return client
+
+
 def test_get_device_auth_returns_model(mock_auth_client: Any) -> None:
-    api: AuthAPI = AuthAPI(client=mock_auth_client)
-    result: AuthDeviceResponse = api.get_device_auth()
+    api = AuthAPI(device_client=mock_auth_client)
+    result = api.get_device_auth()
 
     mock_auth_client.get_device_auth.assert_called_once()
     assert isinstance(result, AuthDeviceResponse)
@@ -80,9 +114,9 @@ def test_get_device_auth_returns_model(mock_auth_client: Any) -> None:
     assert result.interval == 5
 
 
-def test_get_auth_returns_model(mock_auth_client: Any) -> None:
-    api: AuthAPI = AuthAPI(client=mock_auth_client)
-    result: AuthResponseWithRefresh = api.get_auth("device123")
+def test_get_device_auth_token_returns_model(mock_auth_client: Any) -> None:
+    api = AuthAPI(device_client=mock_auth_client)
+    result = api.get_device_auth_token("device123")
 
     mock_auth_client.get_auth.assert_called_once_with("device123")
     assert isinstance(result, AuthResponseWithRefresh)
@@ -92,16 +126,58 @@ def test_get_auth_returns_model(mock_auth_client: Any) -> None:
 
 
 def test_refresh_token_returns_model(mock_auth_client: Any) -> None:
-    api: AuthAPI = AuthAPI(client=mock_auth_client)
-    result: AuthResponse = api.refresh_token("refresh123")
+    api = AuthAPI(device_client=mock_auth_client)
+    result = api.refresh_token("refresh123", "device")
 
     mock_auth_client.refresh_token.assert_called_once_with("refresh123")
     assert isinstance(result, AuthResponse)
     assert result.access_token == "token123"
 
 
+def test_refresh_token_routes_to_android_client(
+    mock_auth_client: Any, mock_android_client: Any
+) -> None:
+    api = AuthAPI(device_client=mock_auth_client, android_client=mock_android_client)
+
+    result = api.refresh_token("androidrefresh", "android")
+
+    mock_android_client.refresh_token.assert_called_once_with("androidrefresh")
+    mock_auth_client.refresh_token.assert_not_called()
+    assert result.access_token == "refreshed"
+
+
+def test_get_android_auth_url_returns_url_and_verifier(
+    mock_android_client: Any,
+) -> None:
+    api = AuthAPI(android_client=mock_android_client)
+
+    assert api.get_android_auth_url() == ("https://login.uri", "verifier")
+
+
+def test_get_android_auth_token_returns_model(mock_android_client: Any) -> None:
+    api = AuthAPI(android_client=mock_android_client)
+    result = api.get_android_auth_token("https://callback?code=abc", "verifier")
+
+    mock_android_client.get_auth.assert_called_once_with(
+        "https://callback?code=abc", "verifier"
+    )
+    assert isinstance(result, AuthTokenResponse)
+    assert result.access_token == "androidtoken"
+    assert result.refresh_token == "androidrefresh"
+
+
+def test_get_session_returns_model(mock_android_client: Any) -> None:
+    api = AuthAPI(android_client=mock_android_client)
+    result = api.get_session("androidtoken")
+
+    mock_android_client.get_session.assert_called_once_with("androidtoken")
+    assert isinstance(result, SessionResponse)
+    assert result.userId == 7
+    assert result.countryCode == "CO"
+
+
 def test_logout_token_calls_client(mock_auth_client: Any) -> None:
-    api: AuthAPI = AuthAPI(client=mock_auth_client)
+    api = AuthAPI(device_client=mock_auth_client)
     api.logout_token("token123")
 
     mock_auth_client.logout_token.assert_called_once_with("token123")

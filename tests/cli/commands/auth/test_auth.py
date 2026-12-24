@@ -15,10 +15,10 @@ runner = CliRunner()
 NOW = 1000
 
 
-def run(service: AuthService, args: list[str]):
+def run(service: AuthService, args: list[str], input: str | None = None):
     """Run an auth command with `service` as the CLI's `Tidakeep.auth`."""
     with patch("tidakeep.cli.state._tidakeep", SimpleNamespace(auth=service)):
-        return runner.invoke(auth_command, args)
+        return runner.invoke(auth_command, args, input=input)
 
 
 def invoke(args: list[str], data: AuthData | None = None):
@@ -64,7 +64,7 @@ def test_login_success():
 
     api = MagicMock()
     api.get_device_auth.return_value = device_auth()
-    api.get_auth.side_effect = [
+    api.get_device_auth_token.side_effect = [
         AuthClientError(error="authorization_pending"),
         auth_response(),
     ]
@@ -88,7 +88,7 @@ def test_login_success():
 def test_login_no_browser():
     api = MagicMock()
     api.get_device_auth.return_value = device_auth()
-    api.get_auth.return_value = auth_response()
+    api.get_device_auth_token.return_value = auth_response()
     service = AuthService(
         MemoryAuthStore(), api, clock=lambda: NOW, sleep=lambda _: None
     )
@@ -105,7 +105,7 @@ def test_login_expired():
 
     api = MagicMock()
     api.get_device_auth.return_value = device_auth()
-    api.get_auth.side_effect = AuthClientError(error="expired_token")
+    api.get_device_auth_token.side_effect = AuthClientError(error="expired_token")
     store = MemoryAuthStore()
     service = AuthService(store, api, clock=lambda: NOW, sleep=lambda _: None)
 
@@ -116,6 +116,39 @@ def test_login_expired():
     assert store.load() == AuthData()
     assert "Time for authentication has expired." in result.stdout
     assert result.exit_code == 0
+
+
+def test_login_android_saves_token():
+    """Default login is the Android PKCE flow; the pasted URL completes it."""
+
+    api = MagicMock()
+    api.get_android_auth_url.return_value = ("https://login.uri", "verifier")
+    api.get_android_auth_token.return_value = SimpleNamespace(
+        access_token="androidtoken",
+        refresh_token="androidrefresh",
+        expires_in=3600,
+    )
+    api.get_session.return_value = SimpleNamespace(userId=7, countryCode="CO")
+    store = MemoryAuthStore()
+    service = AuthService(store, api, clock=lambda: NOW, sleep=lambda _: None)
+
+    with patch("tidakeep.cli.commands.auth.typer.launch") as mock_launch:
+        run(
+            service,
+            ["login", "--android"],
+            input="https://tidal.com/android/login/auth?code=abc\n",
+        )
+
+    mock_launch.assert_called_once_with("https://login.uri")
+    api.get_android_auth_token.assert_called_once_with(
+        "https://tidal.com/android/login/auth?code=abc", "verifier"
+    )
+    saved = store.load()
+    assert saved.auth_method == "android"
+    assert saved.token == "androidtoken"
+    assert saved.refresh_token == "androidrefresh"
+    assert saved.user_id == "7"
+    assert saved.country_code == "CO"
 
 
 def test_logout_with_token():
@@ -205,7 +238,7 @@ def test_refresh_success():
 
     result = run(service, ["refresh"])
 
-    api.refresh_token.assert_called_once_with("refreshtoken")
+    api.refresh_token.assert_called_once_with("refreshtoken", "device")
     assert store.load().token == "newtoken"
     assert "Auth token has been refreshed!" in result.stdout
     assert result.exit_code == 0
@@ -219,5 +252,5 @@ def test_refresh_force_when_valid():
 
     result = run(service, ["refresh", "--force"])
 
-    api.refresh_token.assert_called_once_with("ref")
+    api.refresh_token.assert_called_once_with("ref", "device")
     assert "Auth token has been refreshed!" in result.stdout

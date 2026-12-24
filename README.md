@@ -55,6 +55,30 @@ tk auth login
 
 Follow the on-screen instructions to complete the authentication process.
 
+### Login methods
+
+There are two login methods available:
+
+| Method           | Max `track_quality` setting | Max audio quality           |
+| ---------------- | --------------------------- | --------------------------- |
+| Device (default) | `lossless`                  | 16-bit FLAC (up to 48 kHz)  |
+| Android (opt-in) | `max`                       | 24-bit FLAC (up to 192 kHz) |
+
+The device login is the default and works with the familiar TV device-code flow. If you have Hi-Res equipment and want the best quality, switch to the android login:
+
+```bash
+tk auth logout
+tk auth login --android
+```
+
+When using the android login, follow the prompts:
+
+1. Open the authorization URL in your browser and log in to Tidal.
+2. After logging in, the browser redirects to a URL like `https://tidal.com/android/login/auth?code=...` -- the page may look blank or show an error, that's normal.
+3. Copy the full URL from your browser's address bar and paste it back into the terminal.
+
+**Important:** the redirect URL expires quickly (around 10 seconds). Copy it immediately after the redirect happens -- if you wait too long, the code will be invalid and you'll need to start over.
+
 ## Downloading
 
 You can download tracks, videos, albums, artists, playlists, and mixes:
@@ -143,10 +167,12 @@ see `[tool.importlinter]` in `pyproject.toml`).
 ```
 cli
  └─ core.download
-     └─ api · auth · metadata · utils · protocols     (never import each other)
-         └─ models
-             └─ constants
-                 └─ types · exceptions                 (import nothing from tidakeep)
+     └─ api · metadata · protocols                    (never import each other)
+         └─ clients                                  (HTTP for auth + tidal)
+             └─ utils
+                 └─ models
+                     └─ constants
+                         └─ types · exceptions        (import nothing from tidakeep)
 ```
 
 A type belongs in the lowest layer that can hold it: everything it references

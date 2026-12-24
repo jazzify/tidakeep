@@ -1,8 +1,8 @@
 from base64 import b64decode
 from typing import get_args
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from defusedxml.ElementTree import parse
+from defusedxml.ElementTree import fromstring
 from m3u8 import M3U8
 from requests import Session
 
@@ -20,7 +20,7 @@ def parse_manifest_XML(xml_content: str):
 
     NS = "{urn:mpeg:dash:schema:mpd:2011}"
 
-    tree = parse(xml_content)
+    tree = fromstring(xml_content)
 
     representationElement = tree.find(
         f"{NS}Period/{NS}AdaptationSet/{NS}Representation"
@@ -141,3 +141,13 @@ def parse_resource_string(string: str) -> TidalResource:
         raise ValueError(f"No resource ID found in `{string}`")
 
     return TidalResource(type=resource_type, id=resource_id)  # type: ignore
+
+
+def parse_auth_code(value: str) -> str:
+    """Accept either the full authenticated URL or a bare authorization code."""
+    value = value.strip()
+    content = urlsplit(value)
+    if content.query:
+        params = parse_qs(content.query)
+        return params["code"][0]
+    return content.path

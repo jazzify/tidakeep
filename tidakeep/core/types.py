@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Any, Literal, TypeVar
+from typing import Literal, TypeVar
 
 from pydantic import BaseModel
 
@@ -24,7 +24,7 @@ ChoiceResourceM3U = Literal["album", "playlist", "mix"]
 ChoiceResourceCover = Literal["track", "album", "playlist"]
 
 # Auth
-type JSON = dict[str, Any]
+AuthMethod = Literal["device", "android"]
 
 # Api
 type ID = str | int

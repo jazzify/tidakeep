@@ -46,7 +46,7 @@ def test_file_store_invalid_file_is_moved_aside(tmp_path: Path, caplog):
 def test_save_survives_permission_hardening_failure(tmp_path: Path, mocker, caplog):
     file = tmp_path / "auth.json"
     store = FileAuthStore(file)
-    mocker.patch("tidakeep.core.api.permissions.sys.platform", "win32")
+    mocker.patch("tidakeep.core.utils.permissions.sys.platform", "win32")
     mocker.patch("subprocess.run", side_effect=OSError("icacls unavailable"))
 
     with caplog.at_level(logging.WARNING):
