@@ -1,3 +1,23 @@
+## 1.1.0 (2026-12-24)
+
+### Feat
+
+- **auth**: add new android auth method to enable 24-bit tracks
+
+### Fix
+
+- **docker**: update package name
+
+### Refactor
+
+- **clients**: move client modules to core/clients
+
+## 1.0.1 (2026-12-23)
+
+### Refactor
+
+- **tidakeep**: project brand overhaul
+
 ## 1.0.0 (2026-12-23)
 
 ### Feat
