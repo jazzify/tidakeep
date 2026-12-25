@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import ValidationError
 from pytest import raises
 
 from tidakeep.core.constants import CONFIG_FILENAME
@@ -63,7 +64,7 @@ def test_invalid_type_raises(tmp_path: Path):
         """,
     )
 
-    with raises(Exception):
+    with raises(ValidationError):
         load_config_file(cfg_file)
 
 
@@ -76,5 +77,5 @@ def test_invalid_track_quality_raises(tmp_path: Path):
         """,
     )
 
-    with raises(Exception):
+    with raises(ValidationError):
         load_config_file(cfg_file)

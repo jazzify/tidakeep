@@ -22,26 +22,28 @@ async def _fetch_favorites() -> Favorites:
 
 @fav_subcommand.command()
 def fav(
-    TYPES: Annotated[
-        list[str],
+    resource_types: Annotated[
+        list[str] | None,
         typer.Option(
             "-t",
             "--types",
             metavar="<resource>",
             help="Narrow resource types, usage: -t track -t album etc. Available resources: track, video, album, playlist, artist.",
         ),
-    ] = ["track", "video", "album", "playlist", "artist"],
+    ] = None,
 ):
     """
     Get your Tidal favorites. You can narrow them to any type of your choice.
     """
+    if not resource_types:
+        resource_types = ["track", "video", "album", "playlist", "artist"]
 
     favorites = asyncio.run(_fetch_favorites())
     favorites_dict = favorites.model_dump()
     tidal_resources: list[TidalResource] = []
 
     stats: dict[ResourceTypeLiteral, int] = {}
-    for resource_type in cast(list[ResourceTypeLiteral], TYPES):
+    for resource_type in cast(list[ResourceTypeLiteral], resource_types):
         resources = favorites_dict[resource_type.upper()]
         stats[resource_type] = len(resources)
         for resource_id in resources:

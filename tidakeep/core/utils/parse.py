@@ -49,7 +49,7 @@ def parse_manifest_XML(xml_content: str):
         if count is not None:
             total += int(count)
 
-    urls = [url_template.replace("$Number$", str(i)) for i in range(0, total + 1)]
+    urls = [url_template.replace("$Number$", str(i)) for i in range(total + 1)]
 
     return urls, codecs
 

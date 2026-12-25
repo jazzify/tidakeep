@@ -156,7 +156,7 @@ def normalize_credits_keys(
             if safe_key:
                 valid_entries.append(entry)
 
-        except Exception as e:
+        except (AttributeError, TypeError) as e:
             log.debug(f"Skipping invalid credit tag '{entry.type}': {e}")
 
     # replace the contents of the original list

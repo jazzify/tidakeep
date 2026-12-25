@@ -35,14 +35,14 @@ async def _fetch_search(query: str) -> Search:
 def search(
     query: Annotated[str, typer.Argument()],
     resource_types: Annotated[
-        list[str],
+        list[str] | None,
         typer.Option(
             "-t",
             "--types",
             metavar="<resource>",
             help="Narrow resource types, usage: -t track -t album etc. Available resources: track, video, album, playlist, artist.",
         ),
-    ] = ["track", "video", "album", "playlist", "artist"],
+    ] = None,
     number_top_results: Annotated[
         int,
         typer.Option(
@@ -65,6 +65,8 @@ def search(
 
     By default, it searches for all resource types. You can specify which resource types to search for using the `--type` option.
     """
+    if not resource_types:
+        resource_types = ["track", "video", "album", "playlist", "artist"]
 
     results: Search = asyncio.run(_fetch_search(query))
     table = _prepare_table(query)

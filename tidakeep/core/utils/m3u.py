@@ -60,5 +60,5 @@ def save_tracks_to_m3u(tracks_with_path: list[tuple[Path, Track]], path: Path):
 
             log.debug(f"saved m3u file as '{file}' with {len(tracks_with_path)} tracks")
 
-    except Exception as e:
+    except OSError as e:
         log.error(f"can't save m3u file: {e}")

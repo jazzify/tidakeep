@@ -34,7 +34,7 @@ def test_fav_returns_resources_from_the_api(tidakeep, mocker: MockerFixture):
     }
     tidakeep.api.get_favorites.return_value = favorites
 
-    resources = fav(TYPES=["track", "album"])
+    resources = fav(resource_types=["track", "album"])
 
     assert resources == [
         TidalResource(id="1", type="track"),
