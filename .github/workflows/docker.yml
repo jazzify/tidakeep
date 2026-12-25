@@ -22,7 +22,7 @@ jobs:
     steps:
       # Checkout code
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       # Login to ghcr (automatically uses workflow actor and secret)
       - name: Login to GitHub Container Registry
