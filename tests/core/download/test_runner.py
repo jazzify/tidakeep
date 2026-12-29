@@ -71,7 +71,7 @@ def test_run_plan_saves_cover_despite_item_failure(
     mocker: MockerFixture, tmp_path: Path
 ):
     cover = Cover("uid")
-    save = mocker.patch.object(cover, "save_to_directory")
+    save = mocker.patch.object(cover, "save_to_directory", new=mocker.AsyncMock())
     pipeline = _pipeline(mocker, [OSError("tagging failed")])
     plan = ResourcePlan(
         items=[WorkItem(item=_track(), file_path="a")],
@@ -80,7 +80,7 @@ def test_run_plan_saves_cover_despite_item_failure(
 
     asyncio.run(run_plan(plan, pipeline, Config().m3u, tmp_path, mocker.Mock()))
 
-    save.assert_called_once_with(path=tmp_path / "covers")
+    save.assert_awaited_once_with(path=tmp_path / "covers")
 
 
 def test_run_plan_success_writes_all_items(mocker: MockerFixture, tmp_path: Path):

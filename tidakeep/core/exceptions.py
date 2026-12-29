@@ -86,6 +86,8 @@ class AuthClientError(Exception):
         error: str | None = None,
         sub_status: str | None = None,
         error_description: str | None = None,
+        *args,
+        **kwargs,
     ):
         self.status = status
         self.error = error

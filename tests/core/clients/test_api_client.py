@@ -25,7 +25,7 @@ def _make_client(
 ) -> tuple[TidalClient, Any]:
     """Client with a mocked session (returned as the second element)."""
     if expiry_callback is None:
-        expiry_callback = mocker.Mock()
+        expiry_callback = mocker.AsyncMock()
     client = TidalClient("token", tmp_path / "cache", expiry_callback, **kwargs)
     session = mocker.Mock()
     session.closed = False
@@ -231,7 +231,7 @@ def test_fetch_error_raises_api_error(mocker: MockerFixture, tmp_path: Path):
 
 def test_fetch_refreshes_token_once_on_401(mocker: MockerFixture, tmp_path: Path):
     async def run():
-        on_expiry = mocker.Mock(return_value="new-token")
+        on_expiry = mocker.AsyncMock(return_value="new-token")
         client, session = _make_client(mocker, tmp_path, expiry_callback=on_expiry)
         session.get.side_effect = [
             _response(mocker, 401, _UNAUTHORIZED),
@@ -239,7 +239,7 @@ def test_fetch_refreshes_token_once_on_401(mocker: MockerFixture, tmp_path: Path
         ]
 
         assert (await client.fetch(DummyModel, "albums/1")).foo == "bar"
-        on_expiry.assert_called_once()
+        on_expiry.assert_awaited_once()
         assert client.token == "new-token"
 
         await client.aclose()
@@ -249,14 +249,14 @@ def test_fetch_refreshes_token_once_on_401(mocker: MockerFixture, tmp_path: Path
 
 def test_fetch_does_not_loop_when_401_persists(mocker: MockerFixture, tmp_path: Path):
     async def run():
-        on_expiry = mocker.Mock(return_value="still-bad-token")
+        on_expiry = mocker.AsyncMock(return_value="still-bad-token")
         client, session = _make_client(mocker, tmp_path, expiry_callback=on_expiry)
         session.get.return_value = _response(mocker, 401, _UNAUTHORIZED)
 
         with pytest.raises(ApiError):
             await client.fetch(DummyModel, "albums/1")
 
-        on_expiry.assert_called_once()
+        on_expiry.assert_awaited_once()
         assert session.get.call_count == 2
 
         await client.aclose()
@@ -266,14 +266,14 @@ def test_fetch_does_not_loop_when_401_persists(mocker: MockerFixture, tmp_path: 
 
 def test_fetch_401_without_new_token_raises(mocker: MockerFixture, tmp_path: Path):
     async def run():
-        on_expiry = mocker.Mock(return_value=None)
+        on_expiry = mocker.AsyncMock(return_value=None)
         client, session = _make_client(mocker, tmp_path, expiry_callback=on_expiry)
         session.get.return_value = _response(mocker, 401, _UNAUTHORIZED)
 
         with pytest.raises(ApiError):
             await client.fetch(DummyModel, "albums/1")
 
-        on_expiry.assert_called_once()
+        on_expiry.assert_awaited_once()
         assert session.get.call_count == 1
 
         await client.aclose()

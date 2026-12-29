@@ -55,6 +55,15 @@ class ItemPipeline:
             if track_metadata is None:
                 track_metadata = ItemMetadata()
             lyrics = await self._lyrics(item)
+            if isinstance(item, Track):
+                if (
+                    not track_metadata.cover
+                    and item.album.cover
+                    and self.options.metadata_cover
+                ):
+                    track_metadata.cover = Cover(item.album.cover)
+                if track_metadata.cover and track_metadata.cover.data is None:
+                    await track_metadata.cover.fetch_data()
             await asyncio.to_thread(
                 self._tag, item, download_path, track_metadata, lyrics
             )
@@ -86,10 +95,6 @@ class ItemPipeline:
     ) -> None:
         if self.options.write_lrc_file:
             write_lrc_file(track=item, lyrics=lyrics, file_path=path)
-        if not metadata.cover and item.album.cover and self.options.metadata_cover:
-            metadata.cover = Cover(item.album.cover)
-        if metadata.cover and metadata.cover.data is None:
-            metadata.cover.fetch_data()
         add_track_metadata(
             path=path,
             track=item,

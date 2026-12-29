@@ -2,9 +2,9 @@ from base64 import b64decode
 from typing import get_args
 from urllib.parse import parse_qs, urlsplit
 
+import aiohttp
 from defusedxml.ElementTree import fromstring
 from m3u8 import M3U8
-from requests import Session
 
 from tidakeep.core.constants import DOLBY_CODECS
 from tidakeep.core.models.tidal.manifests import TrackManifest, VideoManifest
@@ -63,7 +63,7 @@ def parse_track_stream(track_stream: TrackStream) -> tuple[list[str], str]:
     | LOW             | m4a        | application/vnd.tidal.bts | audio/mp4  |
     | HIGH            | m4a        | application/vnd.tidal.bts | audio/mp4  |
     | LOSSLESS        | flac       | application/vnd.tidal.bts | audio/flac |
-    | HI_RES_LOSSLESS | m4a        | application/dash+xml      | audio/mp4  |
+    | HI_RES_LOSSLESS | flac       | application/dash+xml      | audio/flac |
     """
 
     decoded_manifest = b64decode(track_stream.manifest).decode()
@@ -88,32 +88,28 @@ def parse_track_stream(track_stream: TrackStream) -> tuple[list[str], str]:
     return urls, file_extension
 
 
-def parse_video_stream(video_stream: VideoStream) -> list[str]:
+async def parse_video_stream(video_stream: VideoStream) -> list[str]:
     """Parse `video_stream` manifest and return video urls"""
 
     decoded_manifest = b64decode(video_stream.manifest).decode()
     manifest = VideoManifest.model_validate_json(decoded_manifest)
+    async with aiohttp.ClientSession() as s:
+        async with s.get(manifest.urls[0]) as resp:
+            text = await resp.text()
 
-    with Session() as s:
-        # get all qualities
-        req = s.get(manifest.urls[0])
-        m3u8 = M3U8(req.text)
-
-        # get highest quality
+        m3u8 = M3U8(text)
         uri = m3u8.playlists[-1].uri
-
         if not uri:
             raise ValueError("M3U8 Playlist does not have `uri`.")
 
-        req = s.get(uri)
-        video = M3U8(req.text)
+        async with s.get(uri) as resp:
+            text = await resp.text()
+        video = M3U8(text)
 
     if not video.files:
         raise ValueError("M3U8 Playlist is empty.")
 
-    urls = [url for url in video.files if url]
-
-    return urls
+    return [url for url in video.files if url]
 
 
 def parse_resource_string(string: str) -> TidalResource:

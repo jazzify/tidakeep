@@ -1,6 +1,6 @@
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from hashlib import sha256
 from logging import getLogger
 from pathlib import Path
@@ -25,7 +25,7 @@ class TidalClient:
         self,
         token: str,
         cache_path: Path | str,
-        on_token_expiry: Callable[[], str],
+        on_token_expiry: Callable[[], Awaitable[str]],
         omit_cache: bool = False,
         debug_path: Path | None = None,
     ) -> None:
@@ -87,7 +87,7 @@ class TidalClient:
         async with self._refresh_lock:
             if self._token != old_token:
                 return self._token
-            token = await asyncio.to_thread(self.on_token_expiry)
+            token = await self.on_token_expiry()
             if token:
                 self.token = token
             return token

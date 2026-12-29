@@ -61,9 +61,7 @@ async def run_plan(
         )
 
     if plan.cover:
-        await asyncio.to_thread(
-            plan.cover.cover.save_to_directory, path=plan.cover.directory
-        )
+        await plan.cover.cover.save_to_directory(path=plan.cover.directory)
 
 
 class DownloadRunner:

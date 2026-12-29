@@ -1,6 +1,6 @@
+import asyncio
 from typing import Any
 
-import pytest
 from pytest_mock import MockerFixture
 
 from tidakeep.core.api.auth import AuthAPI
@@ -13,9 +13,8 @@ from tidakeep.core.models.tidal.responses import (
 )
 
 
-@pytest.fixture
-def mock_auth_client(mocker: MockerFixture) -> Any:
-    client = mocker.Mock()
+def _mock_auth_client(mocker: MockerFixture) -> Any:
+    client = mocker.AsyncMock()
 
     client.get_device_auth.return_value = {
         "deviceCode": "abc",
@@ -72,11 +71,13 @@ def mock_auth_client(mocker: MockerFixture) -> Any:
     return client
 
 
-@pytest.fixture
-def mock_android_client(mocker: MockerFixture) -> Any:
-    client = mocker.Mock()
+def _mock_android_client(mocker: MockerFixture) -> Any:
+    client = mocker.AsyncMock()
 
-    client.get_auth_url.return_value = ("https://login.uri", "verifier")
+    # get_auth_url is sync (no HTTP), so use a regular Mock
+    from unittest.mock import MagicMock
+
+    client.get_auth_url = MagicMock(return_value=("https://login.uri", "verifier"))
     client.get_auth.return_value = {
         "access_token": "androidtoken",
         "refresh_token": "androidrefresh",
@@ -104,9 +105,10 @@ def mock_android_client(mocker: MockerFixture) -> Any:
     return client
 
 
-def test_get_device_auth_returns_model(mock_auth_client: Any) -> None:
+def test_get_device_auth_returns_model(mocker: MockerFixture) -> None:
+    mock_auth_client = _mock_auth_client(mocker)
     api = AuthAPI(device_client=mock_auth_client)
-    result = api.get_device_auth()
+    result = asyncio.run(api.get_device_auth())
 
     mock_auth_client.get_device_auth.assert_called_once()
     assert isinstance(result, AuthDeviceResponse)
@@ -114,9 +116,10 @@ def test_get_device_auth_returns_model(mock_auth_client: Any) -> None:
     assert result.interval == 5
 
 
-def test_get_device_auth_token_returns_model(mock_auth_client: Any) -> None:
+def test_get_device_auth_token_returns_model(mocker: MockerFixture) -> None:
+    mock_auth_client = _mock_auth_client(mocker)
     api = AuthAPI(device_client=mock_auth_client)
-    result = api.get_device_auth_token("device123")
+    result = asyncio.run(api.get_device_auth_token("device123"))
 
     mock_auth_client.get_auth.assert_called_once_with("device123")
     assert isinstance(result, AuthResponseWithRefresh)
@@ -125,38 +128,41 @@ def test_get_device_auth_token_returns_model(mock_auth_client: Any) -> None:
     assert result.user.userId == 1
 
 
-def test_refresh_token_returns_model(mock_auth_client: Any) -> None:
+def test_refresh_token_returns_model(mocker: MockerFixture) -> None:
+    mock_auth_client = _mock_auth_client(mocker)
     api = AuthAPI(device_client=mock_auth_client)
-    result = api.refresh_token("refresh123", "device")
+    result = asyncio.run(api.refresh_token("refresh123", "device"))
 
     mock_auth_client.refresh_token.assert_called_once_with("refresh123")
     assert isinstance(result, AuthResponse)
     assert result.access_token == "token123"
 
 
-def test_refresh_token_routes_to_android_client(
-    mock_auth_client: Any, mock_android_client: Any
-) -> None:
+def test_refresh_token_routes_to_android_client(mocker: MockerFixture) -> None:
+    mock_auth_client = _mock_auth_client(mocker)
+    mock_android_client = _mock_android_client(mocker)
     api = AuthAPI(device_client=mock_auth_client, android_client=mock_android_client)
 
-    result = api.refresh_token("androidrefresh", "android")
+    result = asyncio.run(api.refresh_token("androidrefresh", "android"))
 
     mock_android_client.refresh_token.assert_called_once_with("androidrefresh")
     mock_auth_client.refresh_token.assert_not_called()
     assert result.access_token == "refreshed"
 
 
-def test_get_android_auth_url_returns_url_and_verifier(
-    mock_android_client: Any,
-) -> None:
+def test_get_android_auth_url_returns_url_and_verifier(mocker: MockerFixture) -> None:
+    mock_android_client = _mock_android_client(mocker)
     api = AuthAPI(android_client=mock_android_client)
 
     assert api.get_android_auth_url() == ("https://login.uri", "verifier")
 
 
-def test_get_android_auth_token_returns_model(mock_android_client: Any) -> None:
+def test_get_android_auth_token_returns_model(mocker: MockerFixture) -> None:
+    mock_android_client = _mock_android_client(mocker)
     api = AuthAPI(android_client=mock_android_client)
-    result = api.get_android_auth_token("https://callback?code=abc", "verifier")
+    result = asyncio.run(
+        api.get_android_auth_token("https://callback?code=abc", "verifier")
+    )
 
     mock_android_client.get_auth.assert_called_once_with(
         "https://callback?code=abc", "verifier"
@@ -166,9 +172,10 @@ def test_get_android_auth_token_returns_model(mock_android_client: Any) -> None:
     assert result.refresh_token == "androidrefresh"
 
 
-def test_get_session_returns_model(mock_android_client: Any) -> None:
+def test_get_session_returns_model(mocker: MockerFixture) -> None:
+    mock_android_client = _mock_android_client(mocker)
     api = AuthAPI(android_client=mock_android_client)
-    result = api.get_session("androidtoken")
+    result = asyncio.run(api.get_session("androidtoken"))
 
     mock_android_client.get_session.assert_called_once_with("androidtoken")
     assert isinstance(result, SessionResponse)
@@ -176,8 +183,9 @@ def test_get_session_returns_model(mock_android_client: Any) -> None:
     assert result.countryCode == "CO"
 
 
-def test_logout_token_calls_client(mock_auth_client: Any) -> None:
+def test_logout_token_calls_client(mocker: MockerFixture) -> None:
+    mock_auth_client = _mock_auth_client(mocker)
     api = AuthAPI(device_client=mock_auth_client)
-    api.logout_token("token123")
+    asyncio.run(api.logout_token("token123"))
 
     mock_auth_client.logout_token.assert_called_once_with("token123")

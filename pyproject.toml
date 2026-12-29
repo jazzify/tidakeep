@@ -24,7 +24,6 @@ dependencies = [
     "m3u8>=6.0.0",
     "mutagen>=1.48.1",
     "pydantic>=2.14.4",
-    "requests>=2.34.2",
     "rich>=15.0.0",
     "typer>=0.30.1",
 ]
