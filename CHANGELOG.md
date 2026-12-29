@@ -1,3 +1,13 @@
+## 1.2.0 (2026-12-28)
+
+### Feat
+
+- **auth**: remove requests in favor of aiohttp and async IO
+
+### Refactor
+
+- improve type handling and error specificity in CLI and utils
+
 ## 1.1.0 (2026-12-24)
 
 ### Feat
