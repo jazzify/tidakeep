@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 from typing import Annotated
 
@@ -13,6 +14,7 @@ from tidakeep.core.api.service import (
     LogoutStatus,
     RefreshStatus,
 )
+from tidakeep.core.exceptions import AuthClientError
 from tidakeep.core.models.credentials import AuthData
 
 auth_command = typer.Typer(
@@ -20,56 +22,62 @@ auth_command = typer.Typer(
 )
 
 
-def _login_android(auth_service: AuthService, no_browser: bool = False) -> AuthData:
+async def _login_android(
+    auth_service: AuthService, no_browser: bool = False
+) -> AuthData:
     """Login through the Android app PKCE flow (unlocks 24-bit Hi-Res)."""
     uri, verifier = auth_service.start_android_login()
+
+    console.print("[bold]1.[/] Log in to Tidal at this URL:")
+    console.print(uri, style="cyan", soft_wrap=True, highlight=False)
+    console.print(
+        "[bold]2.[/] You'll land on a page that may look empty or show an error. "
+        "That's expected."
+    )
+    console.print(
+        "[bold]3.[/] Copy the [bold]full address[/] of that page and paste it below."
+    )
+
     if not no_browser:
         typer.launch(uri)
 
-    console.print("[bold]1.[/] Open this URL in your browser and log in to Tidal:")
-    console.print(uri, style="cyan", soft_wrap=True)
-    console.print(
-        "[bold]2.[/] After logging in, the browser will redirect to "
-        "[cyan]https://tidal.com/android/login/auth?code=...[/]"
-    )
-    console.print("   The page may look empty or show an error - that is normal.")
-    console.print(
-        "[bold]3.[/] Copy the [bold]full URL[/] from the browser address bar "
-        "and paste it below."
-    )
-    callback_url = typer.prompt("Redirect URL (or just the code)")
-    return auth_service.complete_android_login(callback_url, verifier)
+    callback_url = typer.prompt("Redirect URL or code").strip()
+
+    try:
+        with console.status("Authenticating..."):
+            return await auth_service.complete_android_login(callback_url, verifier)
+    except AuthClientError as e:
+        console.print(f"[error]Login failed: {e.error}")
+        console.print("Run the command again to get a new login URL.")
+        raise typer.Exit(code=1)
 
 
-def _login_device(auth_service: AuthService, no_browser: bool = False) -> AuthData:
-    """Legacy TV device-code login (audio quality capped at 16-bit FLAC)."""
-
-    device_auth = auth_service.start_device_login()
-
+async def _login_device(
+    auth_service: AuthService, no_browser: bool = False
+) -> AuthData:
+    """Legacy TV device-code login (audio quality capped at 16-bit FLAC 44.1 KHz)."""
+    device_auth = await auth_service.start_device_login()
     uri = f"https://{device_auth.verificationUriComplete}"
 
+    console.print(f"Go to '{uri}' and complete authentication!")
     if not no_browser:
         typer.launch(uri)
 
-    console.print(f"Go to '{uri}' and complete authentication!")
-
-    status_text = "Authenticating..."
-    with console.status(status_text) as status:
-        for event in auth_service.poll_device_login(device_auth):
+    with console.status("Authenticating...") as status:
+        async for event in auth_service.poll_device_login(device_auth):
             match event:
                 case LoginPending(seconds_left=time_left):
-                    minutes, seconds = time_left // 60, int(time_left % 60)
+                    minutes, seconds = divmod(int(time_left), 60)
                     status.update(
-                        f"{status_text} time left: {minutes:.0f}:{seconds:02d}"
+                        f"Authenticating... time left: {minutes}:{seconds:02d}"
                     )
                 case LoginDone(auth_data):
-                    status.console.print("[success]Logged in!")
                     return auth_data
                 case LoginExpired():
-                    status.console.print(
-                        "\n[error]Time for authentication has expired."
-                    )
-    raise typer.Exit()
+                    break
+
+    console.print("[error]Time for authentication has expired.")
+    raise typer.Exit(code=1)
 
 
 @auth_command.command(help="Login with your Tidal account.")
@@ -82,22 +90,26 @@ def login(
         bool,
         typer.Option(
             "--android",
-            help="Use the new android login instead of the legacy TV device-code flow with audio quality capped at 16-bit FLAC.",
+            help="Use the Android login (up to 24-bit Hi-Res). The default TV login is capped at 16-bit FLAC.",
         ),
     ] = False,
 ):
     auth = get_tidakeep().auth
 
     if auth.is_logged_in:
-        console.print("[dim_info]Already logged in.")
+        console.print(
+            "[dim_info]Already logged in. Run 'auth logout' first to switch methods."
+        )
         raise typer.Exit()
 
-    if android:
-        auth_data = _login_android(auth_service=auth, no_browser=no_browser)
-    else:
-        auth_data = _login_device(auth_service=auth, no_browser=no_browser)
-
-    console.print(f"[bold green]Logged in! ({auth_data.auth_method})")
+    login_flow = _login_android if android else _login_device
+    try:
+        auth_data = asyncio.run(login_flow(auth, no_browser))
+        console.print(f"[bold green]Logged in! ({auth_data.auth_method})")
+    except AuthClientError as e:
+        console.print(f"[error]Login failed: {e.error}")
+        raise typer.Exit(code=1)
+    typer.Exit(code=0)
 
 
 @auth_command.command(help="Logout and remove token from app.")
@@ -111,7 +123,7 @@ def logout(
         ),
     ] = False,
 ):
-    result = get_tidakeep().auth.logout(force=force)
+    result = asyncio.run(get_tidakeep().auth.logout(force=force))
 
     if result.error is not None:
         console.print(f"[error]Logout request failed: {result.error}")
@@ -122,9 +134,12 @@ def logout(
         case LogoutStatus.LOGGED_OUT:
             console.print("[success]Logged out successfully!")
         case LogoutStatus.FORCED:
-            console.print("[success]Token removed!")
+            console.print(
+                "[warning]Logged out locally. The token may still be valid on Tidal's side."
+            )
         case LogoutStatus.RETAINED:
-            console.print("[warning]Local session retained. Use --force to override.")
+            console.print("[warning]Still logged in. Use --force to log out locally.")
+            raise typer.Exit(code=1)
 
 
 @auth_command.command(help="Refreshes your token in app.")
@@ -140,17 +155,24 @@ def refresh(
         typer.Option(
             "--early-expire",
             "-e",
-            help="Time to expire the token earlier",
+            help="Refresh if the token expires within this many seconds.",
             metavar="seconds",
+            min=0,
         ),
     ] = 0,
 ):
-    result = get_tidakeep().auth.refresh(force=force, early_expire=early_expire_time)
+    try:
+        result = asyncio.run(
+            get_tidakeep().auth.refresh(force=force, early_expire=early_expire_time)
+        )
+    except AuthClientError as e:
+        console.print(f"[error]Refresh failed: {e.error}")
+        raise typer.Exit(code=1)
 
     match result.status:
         case RefreshStatus.NOT_LOGGED_IN:
-            console.print("[error]Not logged in.")
-            raise typer.Exit()
+            console.print("[error]Not logged in. Run 'auth login' first.")
+            raise typer.Exit(code=1)
         case RefreshStatus.STILL_VALID:
             expiry_time = datetime.fromtimestamp(result.auth_data.expires_at)
             remaining = expiry_time - datetime.now()

@@ -1,5 +1,6 @@
+import asyncio
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import Enum, auto
 from logging import getLogger
@@ -77,7 +78,7 @@ class AuthService:
         store: AuthStore,
         api: AuthAPI,
         clock: Callable[[], float] = time.time,
-        sleep: Callable[[float], None] = time.sleep,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self.store = store
         self.api = api
@@ -112,10 +113,10 @@ class AuthService:
         )
 
     # device flow
-    def start_device_login(self) -> AuthDeviceResponse:
-        return self.api.get_device_auth()
+    async def start_device_login(self) -> AuthDeviceResponse:
+        return await self.api.get_device_auth()
 
-    def poll_device_login(self, device: AuthDeviceResponse) -> Iterator[LoginEvent]:
+    async def poll_device_login(self, device: AuthDeviceResponse):
         """
         Wait for the user to approve `device`. Yields `LoginPending` while
         waiting and ends with `LoginDone` (auth data is saved) or `LoginExpired`.
@@ -123,19 +124,18 @@ class AuthService:
         """
         end_at = self._clock() + device.expiresIn
 
-        while True:
-            self._sleep(device.interval)
+        while self._clock() < end_at:
+            await self._sleep(device.interval)
 
             try:
-                auth = self.api.get_device_auth_token(device.deviceCode)
+                auth = await self.api.get_device_auth_token(device.deviceCode)
             except AuthClientError as e:
                 if e.error == "authorization_pending":
                     yield LoginPending(seconds_left=end_at - self._clock())
                     continue
 
                 if e.error == "expired_token":
-                    yield LoginExpired()
-                    return
+                    break
 
                 raise
 
@@ -150,19 +150,23 @@ class AuthService:
             yield LoginDone(auth_data=data)
             return
 
+        yield LoginExpired()
+
     # android flow
     def start_android_login(self) -> tuple[str, str]:
         """Return the authorization URL and the PKCE code verifier."""
         return self.api.get_android_auth_url()
 
-    def complete_android_login(self, callback_url: str, verifier: str) -> AuthData:
+    async def complete_android_login(
+        self, callback_url: str, verifier: str
+    ) -> AuthData:
         """Exchange the pasted callback URL for auth data and save it."""
-        token = self.api.get_android_auth_token(callback_url, verifier)
+        token = await self.api.get_android_auth_token(callback_url, verifier)
 
         if not token.refresh_token:
             raise RuntimeError("Tidal did not return a refresh token.")
 
-        session = self.api.get_session(token.access_token)
+        session = await self.api.get_session(token.access_token)
 
         data = AuthData(
             token=token.access_token,
@@ -176,7 +180,9 @@ class AuthService:
         return data
 
     # token lifecycle
-    def refresh(self, *, force: bool = False, early_expire: int = 0) -> RefreshResult:
+    async def refresh(
+        self, *, force: bool = False, early_expire: int = 0
+    ) -> RefreshResult:
         """Refresh the access token unless it is still valid (and not `force`)."""
         data = self.store.load()
 
@@ -186,23 +192,27 @@ class AuthService:
         if not force and self._clock() < data.expires_at - early_expire:
             return RefreshResult(RefreshStatus.STILL_VALID, data)
 
-        response = self.api.refresh_token(data.refresh_token, data.auth_method)
+        response = await self.api.refresh_token(data.refresh_token, data.auth_method)
         data.token = response.access_token
+        # keep the old refresh token unless the server sent a new one
+        data.refresh_token = (
+            getattr(response, "refresh_token", None) or data.refresh_token
+        )
         data.expires_at = response.expires_in + int(self._clock())
         self.store.save(data)
 
         return RefreshResult(RefreshStatus.REFRESHED, data)
 
-    def refresh_access_token(self) -> str:
+    async def refresh_access_token(self) -> str:
         """Force a refresh and return the new token (for `TidalClient`)."""
-        result = self.refresh(force=True)
+        result = await self.refresh(force=True)
 
         if result.status is RefreshStatus.NOT_LOGGED_IN or not result.auth_data.token:
             raise AuthRequiredError(["refresh_token"])
 
         return result.auth_data.token
 
-    def logout(self, *, force: bool = False) -> LogoutResult:
+    async def logout(self, *, force: bool = False) -> LogoutResult:
         """
         Revoke the token and clear the stored auth data. When revoking fails
         the local data is cleared only with `force`.
@@ -214,7 +224,7 @@ class AuthService:
 
         error: Exception | None = None
         try:
-            self.api.logout_token(data.token)
+            await self.api.logout_token(data.token)
         except Exception as e:  # noqa: BLE001 - revoking is best effort
             log.debug(f"logout request failed: {e}")
             error = e

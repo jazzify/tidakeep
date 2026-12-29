@@ -90,7 +90,7 @@ class Downloader:
         stream = await self.api.get_video_stream(
             video_id=item.id, quality=self.video_quality
         )
-        urls = await asyncio.to_thread(parse_video_stream, stream)
+        urls = await parse_video_stream(stream)
         path = self._get_path(self.options.download_path, filename).with_suffix(".ts")
         return _Plan(stream, urls, path)
 

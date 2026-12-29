@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -27,10 +28,18 @@ FULL = AuthData(
 
 
 def make(mocker: MockerFixture, data: AuthData | None = None):
-    api = mocker.Mock()
+    api = mocker.AsyncMock()
+    # get_android_auth_url is sync (no HTTP), so use a regular Mock
+    from unittest.mock import MagicMock
+
+    api.get_android_auth_url = MagicMock()
     store = MemoryAuthStore(data)
     sleeps: list[float] = []
-    service = AuthService(store, api, clock=lambda: NOW, sleep=sleeps.append)
+
+    async def async_sleep(duration):
+        sleeps.append(duration)
+
+    service = AuthService(store, api, clock=lambda: NOW, sleep=async_sleep)
     return service, store, api, sleeps
 
 
@@ -74,7 +83,13 @@ def test_poll_login_waits_then_saves(mocker: MockerFixture):
         auth_response(),
     ]
 
-    events = list(service.poll_device_login(device(expires_in=60, interval=5)))
+    async def run():
+        events = []
+        async for event in service.poll_device_login(device(expires_in=60, interval=5)):
+            events.append(event)
+        return events
+
+    events = asyncio.run(run())
 
     assert events[0] == LoginPending(seconds_left=60)
     assert isinstance(events[1], LoginDone)
@@ -93,7 +108,14 @@ def test_poll_login_expired_saves_nothing(mocker: MockerFixture):
     service, store, api, _ = make(mocker)
     api.get_device_auth_token.side_effect = AuthClientError(error="expired_token")
 
-    assert list(service.poll_device_login(device())) == [LoginExpired()]
+    async def run():
+        events = []
+        async for event in service.poll_device_login(device()):
+            events.append(event)
+        return events
+
+    events = asyncio.run(run())
+    assert events == [LoginExpired()]
     assert store.load() == AuthData()
 
 
@@ -101,8 +123,12 @@ def test_poll_login_unknown_error_is_raised(mocker: MockerFixture):
     service, _, api, _ = make(mocker)
     api.get_device_auth_token.side_effect = AuthClientError(error="access_denied")
 
+    async def run():
+        async for _ in service.poll_device_login(device()):
+            pass
+
     with pytest.raises(AuthClientError):
-        list(service.poll_device_login(device()))
+        asyncio.run(run())
 
 
 # android login
@@ -124,7 +150,9 @@ def test_complete_android_login_saves_android_data(mocker: MockerFixture):
     )
     api.get_session.return_value = SimpleNamespace(userId=7, countryCode="CO")
 
-    data = service.complete_android_login("https://callback?code=abc", "verifier")
+    data = asyncio.run(
+        service.complete_android_login("https://callback?code=abc", "verifier")
+    )
 
     api.get_android_auth_token.assert_called_once_with(
         "https://callback?code=abc", "verifier"
@@ -150,7 +178,9 @@ def test_complete_android_login_requires_refresh_token(mocker: MockerFixture):
     )
 
     with pytest.raises(RuntimeError):
-        service.complete_android_login("https://callback?code=abc", "verifier")
+        asyncio.run(
+            service.complete_android_login("https://callback?code=abc", "verifier")
+        )
 
     api.get_session.assert_not_called()
     assert store.load() == AuthData()
@@ -171,20 +201,22 @@ def test_refresh_routes_android_tokens_to_android_client(mocker: MockerFixture):
     service, _, api, _ = make(mocker, android)
     api.refresh_token.return_value = SimpleNamespace(access_token="n", expires_in=10)
 
-    service.refresh(force=True)
+    asyncio.run(service.refresh(force=True))
 
     api.refresh_token.assert_called_once_with("refresh", "android")
 
 
 def test_refresh_not_logged_in(mocker: MockerFixture):
     service, _, api, _ = make(mocker)
-    assert service.refresh().status is RefreshStatus.NOT_LOGGED_IN
+    result = asyncio.run(service.refresh())
+    assert result.status is RefreshStatus.NOT_LOGGED_IN
     api.refresh_token.assert_not_called()
 
 
 def test_refresh_skipped_while_valid(mocker: MockerFixture):
     service, _, api, _ = make(mocker, FULL)
-    assert service.refresh().status is RefreshStatus.STILL_VALID
+    result = asyncio.run(service.refresh())
+    assert result.status is RefreshStatus.STILL_VALID
     api.refresh_token.assert_not_called()
 
 
@@ -192,8 +224,11 @@ def test_refresh_early_expire_and_force(mocker: MockerFixture):
     service, _, api, _ = make(mocker, FULL)
     api.refresh_token.return_value = SimpleNamespace(access_token="n", expires_in=10)
 
-    assert service.refresh(early_expire=7200).status is RefreshStatus.REFRESHED
-    assert service.refresh(force=True).status is RefreshStatus.REFRESHED
+    assert (
+        asyncio.run(service.refresh(early_expire=7200)).status
+        is RefreshStatus.REFRESHED
+    )
+    assert asyncio.run(service.refresh(force=True)).status is RefreshStatus.REFRESHED
     assert api.refresh_token.call_count == 2
 
 
@@ -203,7 +238,7 @@ def test_refresh_persists_new_token(mocker: MockerFixture):
         access_token="fresh", expires_in=100
     )
 
-    assert service.refresh_access_token() == "fresh"
+    assert asyncio.run(service.refresh_access_token()) == "fresh"
     api.refresh_token.assert_called_once_with("refresh", "device")
     assert store.load().token == "fresh"
     assert store.load().expires_at == NOW + 100
@@ -213,7 +248,7 @@ def test_refresh_persists_new_token(mocker: MockerFixture):
 def test_refresh_access_token_requires_login(mocker: MockerFixture):
     service, *_ = make(mocker)
     with pytest.raises(AuthRequiredError):
-        service.refresh_access_token()
+        asyncio.run(service.refresh_access_token())
 
 
 # logout
@@ -221,13 +256,15 @@ def test_refresh_access_token_requires_login(mocker: MockerFixture):
 
 def test_logout_no_session(mocker: MockerFixture):
     service, _, api, _ = make(mocker)
-    assert service.logout().status is LogoutStatus.NO_SESSION
+    result = asyncio.run(service.logout())
+    assert result.status is LogoutStatus.NO_SESSION
     api.logout_token.assert_not_called()
 
 
 def test_logout_clears_data(mocker: MockerFixture):
     service, store, api, _ = make(mocker, FULL)
-    assert service.logout().status is LogoutStatus.LOGGED_OUT
+    result = asyncio.run(service.logout())
+    assert result.status is LogoutStatus.LOGGED_OUT
     api.logout_token.assert_called_once_with("old")
     assert store.load() == AuthData()
 
@@ -236,7 +273,7 @@ def test_logout_failure_retains_without_force(mocker: MockerFixture):
     service, store, api, _ = make(mocker, FULL)
     api.logout_token.side_effect = RuntimeError("down")
 
-    result = service.logout()
+    result = asyncio.run(service.logout())
 
     assert result.status is LogoutStatus.RETAINED
     assert isinstance(result.error, RuntimeError)
@@ -247,5 +284,6 @@ def test_logout_failure_with_force_clears(mocker: MockerFixture):
     service, store, api, _ = make(mocker, FULL)
     api.logout_token.side_effect = RuntimeError("down")
 
-    assert service.logout(force=True).status is LogoutStatus.FORCED
+    result = asyncio.run(service.logout(force=True))
+    assert result.status is LogoutStatus.FORCED
     assert store.load() == AuthData()

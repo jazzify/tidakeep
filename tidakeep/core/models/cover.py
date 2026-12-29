@@ -1,7 +1,7 @@
 from logging import getLogger
 from pathlib import Path
 
-import requests
+import aiohttp
 
 log = getLogger(__name__)
 
@@ -26,21 +26,22 @@ class Cover:
 
         self.data = None
 
-    def fetch_data(self) -> bytes:
-        req = requests.get(self.url, timeout=3)
+    async def fetch_data(self) -> bytes:
+        timeout = aiohttp.ClientTimeout(total=5)
+        async with (
+            aiohttp.ClientSession(timeout=timeout) as session,
+            session.get(self.url) as resp,
+        ):
+            if resp.status != 200:
+                log.error(f"could not download cover. ({resp.status}) {self.url}")
+                self.data = b""
+                return b""
 
-        if req.status_code != 200:
-            log.error(f"could not download cover. ({req.status_code}) {self.url}")
-            self.data = b""
-            return b""
+            log.debug(f"got cover data of {self.url}")
+            self.data = await resp.read()
+            return self.data
 
-        log.debug(f"got cover data of {self.url}")
-
-        self.data = req.content
-
-        return req.content
-
-    def save_to_directory(self, path: Path):
+    async def save_to_directory(self, path: Path):
         file = path.with_suffix(".jpg")
 
         if file.exists():
@@ -48,7 +49,7 @@ class Cover:
             return
 
         if not self.data:
-            self.data = self.fetch_data()
+            self.data = await self.fetch_data()
 
             if not self.data:
                 log.debug(f"cover data is empty ({file})")
