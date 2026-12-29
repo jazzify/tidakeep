@@ -1,8 +1,12 @@
+import asyncio
 import base64
 import hashlib
 import logging
 import secrets
+import time
 import urllib.parse
+from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator, Awaitable, Callable
 from os import environ
 from typing import Any
 
@@ -14,11 +18,20 @@ from tidakeep.core.constants import (
     ANDROID_REDIRECT_URI,
     API_URL,
     AUTH_METHOD_ANDROID,
+    AUTH_METHOD_DEVICE,
     AUTH_URL,
     BASE64_DEVICE_AUTH,
     ENV_AUTH,
 )
 from tidakeep.core.exceptions import AuthClientError
+from tidakeep.core.models.credentials import AuthData
+from tidakeep.core.models.login import (
+    LoginAttempt,
+    LoginDone,
+    LoginEvent,
+    LoginExpired,
+    LoginPending,
+)
 from tidakeep.core.models.tidal.responses import (
     AuthDeviceResponse,
     AuthResponse,
@@ -26,6 +39,7 @@ from tidakeep.core.models.tidal.responses import (
     AuthTokenResponse,
     SessionResponse,
 )
+from tidakeep.core.types import AuthMethod
 from tidakeep.core.utils.parse import parse_auth_code
 
 log = logging.getLogger("tidakeep")
@@ -34,10 +48,34 @@ TIMEOUT = aiohttp.ClientTimeout(total=30)
 SCOPE = "r_usr+w_usr+w_sub"
 
 
-class BaseAuthClient:
-    def __init__(self, client_id: str):
+class Authenticator(ABC):
+    """
+    One login method: how to log in, refresh and log out.
+
+    `AuthService` takes exactly one. A token can only be refreshed by the
+    method that issued it.
+    """
+
+    method: AuthMethod
+
+    def __init__(self, client_id: str, clock: Callable[[], float] = time.time) -> None:
         self.client_id = client_id
         self.auth_url = AUTH_URL
+        self._clock = clock
+
+    @abstractmethod
+    async def start_login(self) -> LoginAttempt: ...
+
+    @abstractmethod
+    def complete_login(
+        self, attempt: LoginAttempt, callback_url: str | None = None
+    ) -> AsyncIterator[LoginEvent]:
+        """End with `LoginDone` or `LoginExpired`. Nothing is persisted here."""
+
+    @abstractmethod
+    async def refresh_token(
+        self, refresh_token: str
+    ) -> AuthTokenResponse | AuthResponse: ...
 
     async def _post_oauth(
         self, path: str, data: dict[str, str], headers: dict[str, str] | None = None
@@ -71,13 +109,67 @@ class BaseAuthClient:
             res.raise_for_status()
 
 
-class AuthClientDevice(BaseAuthClient):
-    def __init__(self) -> None:
+class DeviceAuth(Authenticator):
+    """TV device-code login: the user approves while we poll."""
+
+    method: AuthMethod = AUTH_METHOD_DEVICE
+
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.time,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         client_id, self.client_secret = self._get_auth_credentials()
         self._basic_headers = {
             "Authorization": aiohttp.encode_basic_auth(client_id, self.client_secret)
         }
-        super().__init__(client_id)
+        self._sleep = sleep
+        super().__init__(client_id, clock)
+
+    async def start_login(self) -> LoginAttempt:
+        device = await self._request_device_code()
+        return LoginAttempt(
+            method=self.method,
+            url=f"https://{device.verificationUriComplete}",
+            needs_callback=False,
+            secret=device.deviceCode,
+            expires_in=device.expiresIn,
+            interval=device.interval,
+        )
+
+    async def complete_login(
+        self, attempt: LoginAttempt, callback_url: str | None = None
+    ) -> AsyncIterator[LoginEvent]:
+        end_at = self._clock() + attempt.expires_in
+
+        while self._clock() < end_at:
+            await self._sleep(attempt.interval)
+
+            try:
+                auth = await self._request_token(attempt.secret)
+            except AuthClientError as e:
+                if e.error == "authorization_pending":
+                    yield LoginPending(seconds_left=end_at - self._clock())
+                    continue
+
+                if e.error == "expired_token":
+                    break
+
+                raise
+
+            yield LoginDone(
+                AuthData(
+                    token=auth.access_token,
+                    refresh_token=auth.refresh_token,
+                    expires_at=auth.expires_in + int(self._clock()),
+                    user_id=str(auth.user_id),
+                    country_code=auth.user.countryCode,
+                    auth_method=self.method,
+                )
+            )
+            return
+
+        yield LoginExpired()
 
     def _get_auth_credentials(self) -> tuple[str, str]:
         client_id, client_secret = (
@@ -101,11 +193,11 @@ class AuthClientDevice(BaseAuthClient):
         )
         return AuthResponse.model_validate(body)
 
-    async def get_device_auth(self) -> AuthDeviceResponse:
+    async def _request_device_code(self) -> AuthDeviceResponse:
         body = await self._post_oauth("device_authorization", {"scope": SCOPE})
         return AuthDeviceResponse.model_validate(body)
 
-    async def get_auth(self, device_code: str) -> AuthResponseWithRefresh:
+    async def _request_token(self, device_code: str) -> AuthResponseWithRefresh:
         body = await self._post_oauth(
             path="token",
             data={
@@ -118,14 +210,46 @@ class AuthClientDevice(BaseAuthClient):
         return AuthResponseWithRefresh.model_validate(body)
 
 
-class AuthClientAndroid(BaseAuthClient):
-    """OAuth2 authorization-code + PKCE client for the Tidal Android app."""
+class AndroidAuth(Authenticator):
+    """Android app login (authorization code + PKCE): the user pastes a URL back."""
 
-    def __init__(self) -> None:
-        super().__init__(ANDROID_CLIENT_ID)
+    method: AuthMethod = AUTH_METHOD_ANDROID
+
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+        super().__init__(ANDROID_CLIENT_ID, clock)
         self.redirect_uri = ANDROID_REDIRECT_URI
 
-    def get_auth_url(self) -> tuple[str, str]:
+    async def start_login(self) -> LoginAttempt:
+        url, verifier = self._authorization_url()
+        return LoginAttempt(
+            method=self.method, url=url, needs_callback=True, secret=verifier
+        )
+
+    async def complete_login(
+        self, attempt: LoginAttempt, callback_url: str | None = None
+    ) -> AsyncIterator[LoginEvent]:
+        if not callback_url:
+            raise ValueError("This login method needs the redirect URL.")
+
+        token = await self._exchange_code(callback_url, attempt.secret)
+
+        if not token.refresh_token:
+            raise RuntimeError("Tidal did not return a refresh token.")
+
+        session = await self._get_session(token.access_token)
+
+        yield LoginDone(
+            AuthData(
+                token=token.access_token,
+                refresh_token=token.refresh_token,
+                expires_at=token.expires_in + int(self._clock()),
+                user_id=str(session.userId),
+                country_code=session.countryCode,
+                auth_method=self.method,
+            )
+        )
+
+    def _authorization_url(self) -> tuple[str, str]:
         """Return (authorization URL, PKCE code verifier)."""
         verifier = secrets.token_urlsafe(96)
         hashed = hashlib.sha256(verifier.encode("ascii")).digest()
@@ -146,7 +270,9 @@ class AuthClientAndroid(BaseAuthClient):
 
         return f"{ANDROID_LOGIN_URL}?{urllib.parse.urlencode(params)}", verifier
 
-    async def get_auth(self, callback_url: str, verifier: str) -> AuthTokenResponse:
+    async def _exchange_code(
+        self, callback_url: str, verifier: str
+    ) -> AuthTokenResponse:
         body = await self._post_oauth(
             path="token",
             data={
@@ -158,7 +284,7 @@ class AuthClientAndroid(BaseAuthClient):
         )
         return AuthTokenResponse.model_validate(body)
 
-    async def get_session(self, access_token: str) -> SessionResponse:
+    async def _get_session(self, access_token: str) -> SessionResponse:
         async with (
             aiohttp.ClientSession(timeout=TIMEOUT) as s,
             s.get(

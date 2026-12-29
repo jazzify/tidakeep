@@ -20,7 +20,7 @@ FULL = AuthData(
 
 
 def make(mocker: MockerFixture, tmp_path: Path, data: AuthData | None = FULL, **kw):
-    auth = AuthService(MemoryAuthStore(data), mocker.Mock(), mocker.Mock())
+    auth = AuthService(MemoryAuthStore(data), mocker.Mock())
     return Tidakeep(auth, cache_path=tmp_path / "cache", **kw)
 
 

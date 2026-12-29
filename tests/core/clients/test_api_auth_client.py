@@ -7,7 +7,7 @@ import aiohttp
 import pytest
 from pytest_mock import MockerFixture
 
-from tidakeep.core.clients.auth import AuthClientAndroid, AuthClientDevice
+from tidakeep.core.clients.auth import AndroidAuth, DeviceAuth
 from tidakeep.core.exceptions import AuthClientError
 from tidakeep.core.models.tidal.responses import (
     AuthDeviceResponse,
@@ -111,12 +111,12 @@ def _make_mock_session(mocker: MockerFixture, response):
     return session
 
 
-def test_get_device_auth_calls_request(mocker: MockerFixture):
+def test_request_device_code(mocker: MockerFixture):
     response = _make_response(mocker, DEVICE_BODY)
     session = _make_mock_session(mocker, response)
 
-    client = AuthClientDevice()
-    result = asyncio.run(client.get_device_auth())
+    client = DeviceAuth()
+    result = asyncio.run(client._request_device_code())
 
     session.post.assert_called_once_with(
         "https://auth.tidal.com/v1/oauth2/device_authorization",
@@ -126,27 +126,27 @@ def test_get_device_auth_calls_request(mocker: MockerFixture):
     assert result == AuthDeviceResponse.model_validate(DEVICE_BODY)
 
 
-def test_get_auth_returns_model_on_200(mocker: MockerFixture):
+def test_request_token_returns_model_on_200(mocker: MockerFixture):
     _make_mock_session(mocker, _make_response(mocker, AUTH_BODY))
 
-    result = asyncio.run(AuthClientDevice().get_auth("device123"))
+    result = asyncio.run(DeviceAuth()._request_token("device123"))
 
     assert isinstance(result, AuthResponseWithRefresh)
     assert result.refresh_token == "refresh123"
 
 
-def test_get_auth_raises_on_oauth_error(mocker: MockerFixture):
+def test_request_token_raises_on_oauth_error(mocker: MockerFixture):
     _make_mock_session(mocker, _make_response(mocker, OAUTH_ERROR, status=400))
 
     with pytest.raises(AuthClientError) as exc_info:
-        asyncio.run(AuthClientDevice().get_auth("device123"))
+        asyncio.run(DeviceAuth()._request_token("device123"))
 
     assert exc_info.value.error == "invalid_grant"
 
 
 def test_refresh_token(mocker: MockerFixture):
     session = _make_mock_session(mocker, _make_response(mocker, AUTH_BODY))
-    client = AuthClientDevice()
+    client = DeviceAuth()
 
     result = asyncio.run(client.refresh_token("token"))
 
@@ -158,7 +158,7 @@ def test_refresh_token(mocker: MockerFixture):
     assert call.kwargs["headers"]["Authorization"].startswith("Basic ")
 
 
-@pytest.mark.parametrize("client_class", [AuthClientDevice, AuthClientAndroid])
+@pytest.mark.parametrize("client_class", [DeviceAuth, AndroidAuth])
 def test_refresh_token_raises_on_oauth_error(mocker: MockerFixture, client_class):
     _make_mock_session(mocker, _make_response(mocker, OAUTH_ERROR, status=400))
 
@@ -173,14 +173,14 @@ def test_non_json_error_page_raises_http_error(mocker: MockerFixture):
     _make_mock_session(mocker, response)
 
     with pytest.raises(aiohttp.ClientError):
-        asyncio.run(AuthClientDevice().get_device_auth())
+        asyncio.run(DeviceAuth()._request_device_code())
 
 
-def test_android_get_auth_sends_code_and_verifier(mocker: MockerFixture):
+def test_android_exchange_code_sends_code_and_verifier(mocker: MockerFixture):
     body = {"access_token": "a", "expires_in": 3600}
     session = _make_mock_session(mocker, _make_response(mocker, body))
 
-    result = asyncio.run(AuthClientAndroid().get_auth("the-code", "the-verifier"))
+    result = asyncio.run(AndroidAuth()._exchange_code("the-code", "the-verifier"))
     assert isinstance(result, AuthTokenResponse)
 
     data = session.post.call_args.kwargs["data"]
@@ -190,7 +190,7 @@ def test_android_get_auth_sends_code_and_verifier(mocker: MockerFixture):
 
 
 def test_android_auth_url_has_matching_pkce_challenge():
-    url, verifier = AuthClientAndroid().get_auth_url()
+    url, verifier = AndroidAuth()._authorization_url()
 
     digest = hashlib.sha256(verifier.encode()).digest()
     expected = base64.urlsafe_b64encode(digest).decode().rstrip("=")
@@ -202,7 +202,7 @@ def test_android_auth_url_has_matching_pkce_challenge():
 def test_logout_token(mocker: MockerFixture):
     session = _make_mock_session(mocker, _make_response(mocker))
 
-    asyncio.run(AuthClientDevice().logout_token("token"))
+    asyncio.run(DeviceAuth().logout_token("token"))
 
     session.post.assert_called_once_with(
         "https://api.tidal.com/v1/logout",
@@ -214,7 +214,7 @@ def test_android_refresh_token_returns_model(mocker: MockerFixture):
     body = {"access_token": "a", "expires_in": 3600}
     _make_mock_session(mocker, _make_response(mocker, body))
 
-    result = asyncio.run(AuthClientAndroid().refresh_token("token"))
+    result = asyncio.run(AndroidAuth().refresh_token("token"))
 
     assert isinstance(result, AuthTokenResponse)
 
@@ -222,7 +222,7 @@ def test_android_refresh_token_returns_model(mocker: MockerFixture):
 def test_android_get_session_returns_model(mocker: MockerFixture):
     _make_mock_session(mocker, _make_response(mocker, SESSION_BODY))
 
-    result = asyncio.run(AuthClientAndroid().get_session("token"))
+    result = asyncio.run(AndroidAuth()._get_session("token"))
 
     assert isinstance(result, SessionResponse)
     assert result.userId == 7

@@ -1,5 +1,6 @@
 from time import time
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from typer.testing import CliRunner
@@ -7,31 +8,55 @@ from typer.testing import CliRunner
 from tidakeep.cli.commands.auth import auth_command
 from tidakeep.core.api.service import AuthService
 from tidakeep.core.api.store import MemoryAuthStore
+from tidakeep.core.clients.auth import AndroidAuth, DeviceAuth
 from tidakeep.core.exceptions import AuthClientError
 from tidakeep.core.models.credentials import AuthData
 
 runner = CliRunner()
+
+
+async def no_sleep(_):
+    pass
+
+
+def device_auth_mock(**kwargs) -> Any:
+    """A `DeviceAuth` with its HTTP calls mocked."""
+    authenticator = DeviceAuth(sleep=no_sleep, **kwargs)
+    for name in [
+        "_request_device_code",
+        "_request_token",
+        "refresh_token",
+        "logout_token",
+    ]:
+        setattr(authenticator, name, AsyncMock())
+    return authenticator
+
+
+def android_auth_mock(**kwargs) -> Any:
+    """An `AndroidAuth` with its HTTP calls mocked."""
+    authenticator = AndroidAuth(**kwargs)
+    authenticator._authorization_url = MagicMock()
+    for name in ["_exchange_code", "_get_session"]:
+        setattr(authenticator, name, AsyncMock())
+    return authenticator
+
 
 NOW = 1000
 
 
 def run(service: AuthService, args: list[str], input: str | None = None):
     """Run an auth command with `service` as the CLI's `Tidakeep.auth`."""
-    with patch("tidakeep.cli.state._tidakeep", SimpleNamespace(auth=service)):
+    fake = SimpleNamespace(auth=service, use_auth_method=lambda _: service)
+    with patch("tidakeep.cli.state._tidakeep", fake):
         return runner.invoke(auth_command, args, input=input)
 
 
 def invoke(args: list[str], data: AuthData | None = None):
     """Run an auth command against an in-memory store and a mocked Tidal API."""
-    device_client, android_client = AsyncMock(), AsyncMock()
+    device_client = device_auth_mock()
     store = MemoryAuthStore(data)
 
-    async def async_sleep(_):
-        pass
-
-    service = AuthService(
-        store, device_client, android_client, clock=lambda: NOW, sleep=async_sleep
-    )
+    service = AuthService(store, device_client, clock=lambda: NOW)
     result = run(service, args)
     return result, store, device_client
 
@@ -61,27 +86,22 @@ def test_login_already_logged():
     result, _, device_client = invoke(["login"], AuthData(token="token"))
 
     assert "Already logged in." in result.stdout
-    device_client.get_device_auth.assert_not_called()
+    device_client._request_device_code.assert_not_called()
     assert result.exit_code == 0
 
 
 def test_login_success():
     """Should save user token."""
 
-    device_client, android_client = AsyncMock(), AsyncMock()
-    device_client.get_device_auth.return_value = device_auth()
-    device_client.get_auth.side_effect = [
+    device_client = device_auth_mock(clock=lambda: NOW)
+    device_client._request_device_code.return_value = device_auth()
+    device_client._request_token.side_effect = [
         AuthClientError(error="authorization_pending"),
         auth_response(),
     ]
     store = MemoryAuthStore()
 
-    async def async_sleep(_):
-        pass
-
-    service = AuthService(
-        store, device_client, android_client, clock=lambda: NOW, sleep=async_sleep
-    )
+    service = AuthService(store, device_client, clock=lambda: NOW)
 
     with patch("tidakeep.cli.commands.auth.typer.launch") as mock_launch:
         result = run(service, ["login"])
@@ -97,19 +117,14 @@ def test_login_success():
 
 
 def test_login_no_browser():
-    device_client, android_client = AsyncMock(), AsyncMock()
-    device_client.get_device_auth.return_value = device_auth()
-    device_client.get_auth.return_value = auth_response()
-
-    async def async_sleep(_):
-        pass
+    device_client = device_auth_mock()
+    device_client._request_device_code.return_value = device_auth()
+    device_client._request_token.return_value = auth_response()
 
     service = AuthService(
         MemoryAuthStore(),
         device_client,
-        android_client,
         clock=lambda: NOW,
-        sleep=async_sleep,
     )
 
     with patch("tidakeep.cli.commands.auth.typer.launch") as mock_launch:
@@ -122,17 +137,12 @@ def test_login_no_browser():
 def test_login_expired():
     """Should not save token and exit."""
 
-    device_client, android_client = AsyncMock(), AsyncMock()
-    device_client.get_device_auth.return_value = device_auth()
-    device_client.get_auth.side_effect = AuthClientError(error="expired_token")
+    device_client = device_auth_mock()
+    device_client._request_device_code.return_value = device_auth()
+    device_client._request_token.side_effect = AuthClientError(error="expired_token")
     store = MemoryAuthStore()
 
-    async def async_sleep(_):
-        pass
-
-    service = AuthService(
-        store, device_client, android_client, clock=lambda: NOW, sleep=async_sleep
-    )
+    service = AuthService(store, device_client, clock=lambda: NOW)
 
     with patch("tidakeep.cli.commands.auth.typer.launch") as mock_launch:
         result = run(service, ["login"])
@@ -144,28 +154,21 @@ def test_login_expired():
 
 
 def test_login_android_saves_token():
-    """Default login is the Android PKCE flow; the pasted URL completes it."""
+    """With `--android`, the pasted URL completes it."""
 
-    device_client, android_client = AsyncMock(), AsyncMock()
-    android_client.get_auth_url = MagicMock(
-        return_value=("https://login.uri", "verifier")
-    )
-    android_client.get_auth.return_value = SimpleNamespace(
+    android_client = android_auth_mock(clock=lambda: NOW)
+    android_client._authorization_url.return_value = ("https://login.uri", "verifier")
+    android_client._exchange_code.return_value = SimpleNamespace(
         access_token="androidtoken",
         refresh_token="androidrefresh",
         expires_in=3600,
     )
-    android_client.get_session.return_value = SimpleNamespace(
+    android_client._get_session.return_value = SimpleNamespace(
         userId=7, countryCode="CO"
     )
     store = MemoryAuthStore()
 
-    async def async_sleep(_):
-        pass
-
-    service = AuthService(
-        store, device_client, android_client, clock=lambda: NOW, sleep=async_sleep
-    )
+    service = AuthService(store, android_client, clock=lambda: NOW)
 
     with patch("tidakeep.cli.commands.auth.typer.launch") as mock_launch:
         run(
@@ -175,7 +178,7 @@ def test_login_android_saves_token():
         )
 
     mock_launch.assert_called_once_with("https://login.uri")
-    android_client.get_auth.assert_called_once_with(
+    android_client._exchange_code.assert_called_once_with(
         "https://tidal.com/android/login/auth?code=abc", "verifier"
     )
     saved = store.load()
@@ -210,14 +213,11 @@ def test_logout_no_token():
 def test_logout_force():
     """Should remove local token even when the API request raises an error."""
 
-    device_client, android_client = AsyncMock(), AsyncMock()
+    device_client = device_auth_mock()
     device_client.logout_token.side_effect = Exception("Server Down")
     store = MemoryAuthStore(AuthData(token="fake-token"))
 
-    async def async_sleep(_):
-        pass
-
-    service = AuthService(store, device_client, android_client, sleep=async_sleep)
+    service = AuthService(store, device_client)
 
     result = run(service, ["logout", "--force"])
 
@@ -230,14 +230,11 @@ def test_logout_force():
 
 
 def test_logout_fails_without_force():
-    device_client, android_client = AsyncMock(), AsyncMock()
+    device_client = device_auth_mock()
     device_client.logout_token.side_effect = Exception("Error")
     store = MemoryAuthStore(AuthData(token="token"))
 
-    async def async_sleep(_):
-        pass
-
-    service = AuthService(store, device_client, android_client, sleep=async_sleep)
+    service = AuthService(store, device_client)
 
     result = run(service, ["logout"])
 
@@ -261,14 +258,9 @@ def test_refresh_not_expired():
 
     # real clock: the printed remaining time is computed from the wall time
     data = AuthData(token="abc", refresh_token="ref", expires_at=int(time()) + 3600)
-    device_client, android_client = AsyncMock(), AsyncMock()
+    device_client = device_auth_mock()
 
-    async def async_sleep(_):
-        pass
-
-    service = AuthService(
-        MemoryAuthStore(data), device_client, android_client, sleep=async_sleep
-    )
+    service = AuthService(MemoryAuthStore(data), device_client)
 
     result = run(service, ["refresh"])
 
@@ -280,7 +272,7 @@ def test_refresh_not_expired():
 def test_refresh_success():
     """Should refresh token if expired."""
 
-    device_client, android_client = AsyncMock(), AsyncMock()
+    device_client = device_auth_mock()
     device_client.refresh_token.return_value = MagicMock(
         access_token="newtoken", expires_in=60
     )
@@ -288,12 +280,7 @@ def test_refresh_success():
         AuthData(token="oldtoken", refresh_token="refreshtoken", expires_at=0)
     )
 
-    async def async_sleep(_):
-        pass
-
-    service = AuthService(
-        store, device_client, android_client, clock=lambda: NOW, sleep=async_sleep
-    )
+    service = AuthService(store, device_client, clock=lambda: NOW)
 
     result = run(service, ["refresh"])
 
@@ -304,21 +291,16 @@ def test_refresh_success():
 
 
 def test_refresh_force_when_valid():
-    device_client, android_client = AsyncMock(), AsyncMock()
+    device_client = device_auth_mock()
     device_client.refresh_token.return_value = MagicMock(
         access_token="forced", expires_in=60
     )
     data = AuthData(token="abc", refresh_token="ref", expires_at=NOW + 3600)
 
-    async def async_sleep(_):
-        pass
-
     service = AuthService(
         MemoryAuthStore(data),
         device_client,
-        android_client,
         clock=lambda: NOW,
-        sleep=async_sleep,
     )
 
     result = run(service, ["refresh", "--force"])

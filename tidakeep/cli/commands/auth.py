@@ -8,63 +8,39 @@ from tidakeep.cli.console import console
 from tidakeep.cli.state import get_tidakeep
 from tidakeep.core.api import AuthService
 from tidakeep.core.api.service import (
-    LoginDone,
-    LoginExpired,
-    LoginPending,
     LogoutStatus,
     RefreshStatus,
 )
+from tidakeep.core.constants import AUTH_METHOD_ANDROID, AUTH_METHOD_DEVICE
 from tidakeep.core.exceptions import AuthClientError
 from tidakeep.core.models.credentials import AuthData
+from tidakeep.core.models.login import LoginDone, LoginExpired, LoginPending
 
 auth_command = typer.Typer(
     name="auth", help="Manage Tidal authentication.", no_args_is_help=True
 )
 
 
-async def _login_android(
-    auth_service: AuthService, no_browser: bool = False
-) -> AuthData:
-    """Login through the Android app PKCE flow (unlocks 24-bit Hi-Res)."""
-    uri, verifier = auth_service.start_android_login()
-
-    console.print("[bold]1.[/] Log in to Tidal at this URL:")
-    console.print(uri, style="cyan", soft_wrap=True, highlight=False)
+def _ask_callback_url() -> str:
     console.print(
-        "[bold]2.[/] You'll land on a page that may look empty or show an error. "
-        "That's expected."
+        "You'll land on a page that may look empty or show an error. That's expected."
     )
-    console.print(
-        "[bold]3.[/] Copy the [bold]full address[/] of that page and paste it below."
-    )
+    console.print("Copy the [bold]full address[/] of that page and paste it below.")
+    return typer.prompt("Redirect URL or code").strip()
 
+
+async def _login(auth_service: AuthService, no_browser: bool = False) -> AuthData:
+    attempt = await auth_service.start_login()
+
+    console.print("Log in to Tidal at this URL:")
+    console.print(attempt.url, style="cyan", soft_wrap=True, highlight=False)
     if not no_browser:
-        typer.launch(uri)
+        typer.launch(attempt.url)
 
-    callback_url = typer.prompt("Redirect URL or code").strip()
-
-    try:
-        with console.status("Authenticating..."):
-            return await auth_service.complete_android_login(callback_url, verifier)
-    except AuthClientError as e:
-        console.print(f"[error]Login failed: {e.error}")
-        console.print("Run the command again to get a new login URL.")
-        raise typer.Exit(code=1)
-
-
-async def _login_device(
-    auth_service: AuthService, no_browser: bool = False
-) -> AuthData:
-    """Legacy TV device-code login (audio quality capped at 16-bit FLAC 44.1 KHz)."""
-    device_auth = await auth_service.start_device_login()
-    uri = f"https://{device_auth.verificationUriComplete}"
-
-    console.print(f"Go to '{uri}' and complete authentication!")
-    if not no_browser:
-        typer.launch(uri)
+    callback_url = _ask_callback_url() if attempt.needs_callback else None
 
     with console.status("Authenticating...") as status:
-        async for event in auth_service.poll_device_login(device_auth):
+        async for event in auth_service.complete_login(attempt, callback_url):
             match event:
                 case LoginPending(seconds_left=time_left):
                     minutes, seconds = divmod(int(time_left), 60)
@@ -94,20 +70,26 @@ def login(
         ),
     ] = False,
 ):
-    auth = get_tidakeep().auth
+    tidakeep = get_tidakeep()
 
-    if auth.is_logged_in:
+    if tidakeep.auth.is_logged_in:
         console.print(
             "[dim_info]Already logged in. Run 'auth logout' first to switch methods."
         )
         raise typer.Exit()
 
-    login_flow = _login_android if android else _login_device
+    method = AUTH_METHOD_ANDROID if android else AUTH_METHOD_DEVICE
     try:
-        auth_data = asyncio.run(login_flow(auth, no_browser))
+        auth_data = asyncio.run(
+            _login(
+                tidakeep.use_auth_method(method),
+                no_browser,
+            )
+        )
         console.print(f"[bold green]Logged in! ({auth_data.auth_method})")
     except AuthClientError as e:
         console.print(f"[error]Login failed: {e.error}")
+        console.print("Run the command again to get a new login URL.")
         raise typer.Exit(code=1)
     typer.Exit(code=0)
 
@@ -123,6 +105,7 @@ def logout(
         ),
     ] = False,
 ):
+    # TODO: trying to logout with an expired session? :D
     result = asyncio.run(get_tidakeep().auth.logout(force=force))
 
     if result.error is not None:

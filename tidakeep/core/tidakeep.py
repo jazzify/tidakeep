@@ -1,9 +1,13 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from tidakeep.core.api import AuthService, FileAuthStore, TidalAPI, create_api
-from tidakeep.core.clients.auth import AuthClientAndroid, AuthClientDevice
-from tidakeep.core.constants import AUTH_FILENAME
+from tidakeep.core.clients.auth import AndroidAuth, Authenticator, DeviceAuth
+from tidakeep.core.constants import (
+    AUTH_FILENAME,
+    AUTH_METHOD_ANDROID,
+    AUTH_METHOD_DEVICE,
+)
 from tidakeep.core.download.downloader import Downloader
 from tidakeep.core.download.pipeline import ItemPipeline
 from tidakeep.core.download.planner import ResourcePlanner
@@ -17,6 +21,12 @@ from tidakeep.core.models.plan import PlanError
 from tidakeep.core.models.settings import Config
 from tidakeep.core.models.tidal.resources import TidalResource
 from tidakeep.core.protocols import ErrorSink, FailureSink, Reporter
+from tidakeep.core.types import AuthMethod
+
+_AUTHENTICATORS: dict[AuthMethod, Callable[[], Authenticator]] = {
+    AUTH_METHOD_DEVICE: DeviceAuth,
+    AUTH_METHOD_ANDROID: AndroidAuth,
+}
 
 
 def _raise_plan_error(error: PlanError) -> None:
@@ -67,17 +77,26 @@ class Tidakeep:
         Use the `auth.json` written by `tidakeep auth login` in `app_dir`
         (e.g. `~/.tidakeep`), and keep the request cache and debug dumps there.
         """
+        store = FileAuthStore(app_dir / AUTH_FILENAME)
+        authenticator = _AUTHENTICATORS[store.load().auth_method]()
+
         return cls(
-            AuthService(
-                FileAuthStore(app_dir / AUTH_FILENAME),
-                AuthClientDevice(),
-                AuthClientAndroid(),
-            ),
+            AuthService(store, authenticator),
             cache_path=app_dir / "api_cache",
             config=config,
             omit_cache=omit_cache,
             debug_path=app_dir / "api_debug" if debug else None,
         )
+
+    def use_auth_method(self, method: AuthMethod) -> AuthService:
+        """
+        Choose how to log in and return the matching `AuthService`.
+        Call it before logging in, not to switch an active session.
+        """
+        if method != self.auth.method:
+            self.auth = AuthService(self.auth.store, _AUTHENTICATORS[method]())
+
+        return self.auth
 
     @property
     def api(self) -> TidalAPI:

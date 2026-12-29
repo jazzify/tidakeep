@@ -80,3 +80,10 @@ name = "core never depends on the CLI or its libraries"
 type = "forbidden"
 source_modules = ["tidakeep.core"]
 forbidden_modules = ["tidakeep.cli", "typer", "rich"]
+
+[[tool.importlinter.contracts]]
+name = "The CLI authenticates only through Tidakeep and AuthService"
+type = "forbidden"
+source_modules = ["tidakeep.cli"]
+forbidden_modules = ["tidakeep.core.clients.auth"]
+allow_indirect_imports = true

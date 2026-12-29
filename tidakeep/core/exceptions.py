@@ -79,6 +79,17 @@ class AuthRequiredError(AppException):
         )
 
 
+class AuthMethodError(AppException):
+    """The stored token was issued by a different login method."""
+
+    def __init__(self, expected: str, actual: str):
+        super().__init__(
+            "AUTH_METHOD_MISMATCH",
+            f"The stored token needs the '{expected}' login method, not '{actual}'",
+            {"expected": expected, "actual": actual},
+        )
+
+
 class AuthClientError(Exception):
     def __init__(
         self,
