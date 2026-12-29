@@ -11,6 +11,10 @@ Download tracks and videos from Tidal with maximum quality. `tidakeep` is a CLI 
 
 > **Important:** Make sure you have `ffmpeg` installed on your system, as it is required to convert downloaded tracks to the proper format.
 
+## Download live demo:
+
+![til](docs/download_live_demo.gif)
+
 ## Installation
 
 Requires Python 3.13 or newer and [`ffmpeg`](https://ffmpeg.org/download.html).
