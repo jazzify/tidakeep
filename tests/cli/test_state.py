@@ -5,7 +5,8 @@ import pytest
 from pytest_mock import MockerFixture
 
 from tidakeep.cli import state
-from tidakeep.core.api import AuthAPI, AuthService, MemoryAuthStore
+from tidakeep.core.api import AuthService, MemoryAuthStore
+from tidakeep.core.clients.auth import AuthClientAndroid, AuthClientDevice
 from tidakeep.core.exceptions import CLIValidationException
 from tidakeep.core.models.credentials import AuthData
 from tidakeep.core.tidakeep import Tidakeep
@@ -35,7 +36,9 @@ def test_init_tidakeep_uses_app_dir_and_options(mocker: MockerFixture, tmp_path:
 
 
 def test_logged_in_tidakeep_requires_login(monkeypatch: pytest.MonkeyPatch):
-    service = AuthService(MemoryAuthStore(AuthData(token="t")), AuthAPI())
+    service = AuthService(
+        MemoryAuthStore(AuthData(token="t")), AuthClientDevice(), AuthClientAndroid()
+    )
     monkeypatch.setattr(state, "_tidakeep", SimpleNamespace(auth=service))
 
     with pytest.raises(CLIValidationException, match="tidakeep auth login"):
@@ -46,7 +49,9 @@ def test_logged_in_tidakeep_returns_instance(monkeypatch: pytest.MonkeyPatch):
     data = AuthData(
         token="t", refresh_token="r", user_id="1", country_code="US", expires_at=0
     )
-    fake = SimpleNamespace(auth=AuthService(MemoryAuthStore(data), AuthAPI()))
+    fake = SimpleNamespace(
+        auth=AuthService(MemoryAuthStore(data), AuthClientDevice(), AuthClientAndroid())
+    )
     monkeypatch.setattr(state, "_tidakeep", fake)
 
     assert state.get_authenticated_tidakeep() is fake

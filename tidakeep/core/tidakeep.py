@@ -1,7 +1,8 @@
 from collections.abc import Iterable
 from pathlib import Path
 
-from tidakeep.core.api import AuthAPI, AuthService, FileAuthStore, TidalAPI, create_api
+from tidakeep.core.api import AuthService, FileAuthStore, TidalAPI, create_api
+from tidakeep.core.clients.auth import AuthClientAndroid, AuthClientDevice
 from tidakeep.core.constants import AUTH_FILENAME
 from tidakeep.core.download.downloader import Downloader
 from tidakeep.core.download.pipeline import ItemPipeline
@@ -67,7 +68,11 @@ class Tidakeep:
         (e.g. `~/.tidakeep`), and keep the request cache and debug dumps there.
         """
         return cls(
-            AuthService(FileAuthStore(app_dir / AUTH_FILENAME), AuthAPI()),
+            AuthService(
+                FileAuthStore(app_dir / AUTH_FILENAME),
+                AuthClientDevice(),
+                AuthClientAndroid(),
+            ),
             cache_path=app_dir / "api_cache",
             config=config,
             omit_cache=omit_cache,

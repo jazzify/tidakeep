@@ -19,21 +19,19 @@ from tidakeep.core.constants import (
     ENV_AUTH,
 )
 from tidakeep.core.exceptions import AuthClientError
+from tidakeep.core.models.tidal.responses import (
+    AuthDeviceResponse,
+    AuthResponse,
+    AuthResponseWithRefresh,
+    AuthTokenResponse,
+    SessionResponse,
+)
 from tidakeep.core.utils.parse import parse_auth_code
 
 log = logging.getLogger("tidakeep")
 
 TIMEOUT = aiohttp.ClientTimeout(total=30)
 SCOPE = "r_usr+w_usr+w_sub"
-
-
-def get_auth_credentials() -> tuple[str, str]:
-    client_id, client_secret = base64.b64decode(BASE64_DEVICE_AUTH).decode().split(";")
-    env_value = environ.get(ENV_AUTH, None)
-    if env_value:
-        client_id, client_secret = env_value.split(";")
-    log.debug(f"{client_id=}, {bool(env_value)=}")
-    return client_id, client_secret
 
 
 class BaseAuthClient:
@@ -62,12 +60,6 @@ class BaseAuthClient:
                 raise AuthClientError(**body)
             return body
 
-    async def refresh_token(self, refresh_token: str) -> dict[str, Any]:
-        return await self._post_oauth(
-            "token",
-            {"grant_type": "refresh_token", "refresh_token": refresh_token},
-        )
-
     async def logout_token(self, access_token: str) -> None:
         async with (
             aiohttp.ClientSession(timeout=TIMEOUT) as s,
@@ -79,39 +71,51 @@ class BaseAuthClient:
             res.raise_for_status()
 
 
-class AuthClient(BaseAuthClient):
+class AuthClientDevice(BaseAuthClient):
     def __init__(self) -> None:
-        client_id, self.client_secret = get_auth_credentials()
+        client_id, self.client_secret = self._get_auth_credentials()
+        self._basic_headers = {
+            "Authorization": aiohttp.encode_basic_auth(client_id, self.client_secret)
+        }
         super().__init__(client_id)
 
-    def _basic_auth(self) -> dict[str, str]:
-        encoded = aiohttp.encode_basic_auth(self.client_id, self.client_secret)
-        return {"Authorization": encoded}
+    def _get_auth_credentials(self) -> tuple[str, str]:
+        client_id, client_secret = (
+            base64.b64decode(BASE64_DEVICE_AUTH).decode().split(";")
+        )
+        env_value = environ.get(ENV_AUTH, None)
+        if env_value:
+            client_id, client_secret = env_value.split(";")
+        log.debug(f"{client_id=}, {bool(env_value)=}")
+        return client_id, client_secret
 
-    async def refresh_token(self, refresh_token: str) -> dict[str, Any]:
-        return await self._post_oauth(
-            "token",
-            {
+    async def refresh_token(self, refresh_token: str) -> AuthResponse:
+        body = await self._post_oauth(
+            path="token",
+            data={
                 "grant_type": "refresh_token",
                 "refresh_token": refresh_token,
                 "scope": SCOPE,
             },
-            self._basic_auth(),
+            headers=self._basic_headers,
         )
+        return AuthResponse.model_validate(body)
 
-    async def get_device_auth(self) -> dict[str, Any]:
-        return await self._post_oauth("device_authorization", {"scope": SCOPE})
+    async def get_device_auth(self) -> AuthDeviceResponse:
+        body = await self._post_oauth("device_authorization", {"scope": SCOPE})
+        return AuthDeviceResponse.model_validate(body)
 
-    async def get_auth(self, device_code: str) -> dict[str, Any]:
-        return await self._post_oauth(
-            "token",
-            {
+    async def get_auth(self, device_code: str) -> AuthResponseWithRefresh:
+        body = await self._post_oauth(
+            path="token",
+            data={
                 "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
                 "device_code": device_code,
                 "scope": SCOPE,
             },
-            self._basic_auth(),
+            headers=self._basic_headers,
         )
+        return AuthResponseWithRefresh.model_validate(body)
 
 
 class AuthClientAndroid(BaseAuthClient):
@@ -142,18 +146,19 @@ class AuthClientAndroid(BaseAuthClient):
 
         return f"{ANDROID_LOGIN_URL}?{urllib.parse.urlencode(params)}", verifier
 
-    async def get_auth(self, callback_url: str, verifier: str) -> dict[str, Any]:
-        return await self._post_oauth(
-            "token",
-            {
+    async def get_auth(self, callback_url: str, verifier: str) -> AuthTokenResponse:
+        body = await self._post_oauth(
+            path="token",
+            data={
                 "grant_type": "authorization_code",
                 "code": parse_auth_code(callback_url),
                 "redirect_uri": self.redirect_uri,
                 "code_verifier": verifier,
             },
         )
+        return AuthTokenResponse.model_validate(body)
 
-    async def get_session(self, access_token: str) -> dict[str, Any]:
+    async def get_session(self, access_token: str) -> SessionResponse:
         async with (
             aiohttp.ClientSession(timeout=TIMEOUT) as s,
             s.get(
@@ -162,4 +167,11 @@ class AuthClientAndroid(BaseAuthClient):
             ) as res,
         ):
             res.raise_for_status()
-            return await res.json()
+            return SessionResponse.model_validate(await res.json())
+
+    async def refresh_token(self, refresh_token: str) -> AuthTokenResponse:
+        body = await self._post_oauth(
+            path="token",
+            data={"grant_type": "refresh_token", "refresh_token": refresh_token},
+        )
+        return AuthTokenResponse.model_validate(body)

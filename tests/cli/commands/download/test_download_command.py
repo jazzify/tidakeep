@@ -23,7 +23,7 @@ def _logged_in_tidakeep(mocker: MockerFixture) -> SimpleNamespace:
         expires_at=int(time()) + 3600,
     )
     tidakeep = SimpleNamespace(
-        auth=AuthService(MemoryAuthStore(logged_in), mocker.Mock()),
+        auth=AuthService(MemoryAuthStore(logged_in), mocker.Mock(), mocker.Mock()),
         download=mocker.AsyncMock(),
         aclose=mocker.AsyncMock(),
     )
@@ -78,7 +78,7 @@ def test_download_skip_existing_passes_positive_semantics(
 
 def test_download_stops_when_not_logged_in(mocker: MockerFixture):
     tidakeep = SimpleNamespace(
-        auth=AuthService(MemoryAuthStore(), mocker.Mock()),
+        auth=AuthService(MemoryAuthStore(), mocker.Mock(), mocker.Mock()),
         download=mocker.AsyncMock(),
         aclose=mocker.AsyncMock(),
     )

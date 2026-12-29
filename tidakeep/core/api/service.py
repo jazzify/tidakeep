@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from logging import getLogger
 
-from tidakeep.core.api.auth import AuthAPI
 from tidakeep.core.api.store import AuthStore
+from tidakeep.core.clients.auth import AuthClientAndroid, AuthClientDevice
 from tidakeep.core.constants import AUTH_METHOD_ANDROID
 from tidakeep.core.exceptions import AuthClientError, AuthRequiredError
 from tidakeep.core.models.credentials import AuthData, LoggedInAuthData
@@ -76,12 +76,14 @@ class AuthService:
     def __init__(
         self,
         store: AuthStore,
-        api: AuthAPI,
+        device_client: AuthClientDevice,
+        android_client: AuthClientAndroid,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self.store = store
-        self.api = api
+        self._device = device_client
+        self._android = android_client
         self._clock = clock
         self._sleep = sleep
 
@@ -114,7 +116,7 @@ class AuthService:
 
     # device flow
     async def start_device_login(self) -> AuthDeviceResponse:
-        return await self.api.get_device_auth()
+        return await self._device.get_device_auth()
 
     async def poll_device_login(self, device: AuthDeviceResponse):
         """
@@ -128,7 +130,7 @@ class AuthService:
             await self._sleep(device.interval)
 
             try:
-                auth = await self.api.get_device_auth_token(device.deviceCode)
+                auth = await self._device.get_auth(device.deviceCode)
             except AuthClientError as e:
                 if e.error == "authorization_pending":
                     yield LoginPending(seconds_left=end_at - self._clock())
@@ -155,18 +157,18 @@ class AuthService:
     # android flow
     def start_android_login(self) -> tuple[str, str]:
         """Return the authorization URL and the PKCE code verifier."""
-        return self.api.get_android_auth_url()
+        return self._android.get_auth_url()
 
     async def complete_android_login(
         self, callback_url: str, verifier: str
     ) -> AuthData:
         """Exchange the pasted callback URL for auth data and save it."""
-        token = await self.api.get_android_auth_token(callback_url, verifier)
+        token = await self._android.get_auth(callback_url, verifier)
 
         if not token.refresh_token:
             raise RuntimeError("Tidal did not return a refresh token.")
 
-        session = await self.api.get_session(token.access_token)
+        session = await self._android.get_session(token.access_token)
 
         data = AuthData(
             token=token.access_token,
@@ -192,7 +194,11 @@ class AuthService:
         if not force and self._clock() < data.expires_at - early_expire:
             return RefreshResult(RefreshStatus.STILL_VALID, data)
 
-        response = await self.api.refresh_token(data.refresh_token, data.auth_method)
+        # a token can only be refreshed by the client of the method that issued it
+        client = self._device
+        if data.auth_method == AUTH_METHOD_ANDROID:
+            client = self._android
+        response = await client.refresh_token(data.refresh_token)
         data.token = response.access_token
         # keep the old refresh token unless the server sent a new one
         data.refresh_token = (
@@ -224,7 +230,7 @@ class AuthService:
 
         error: Exception | None = None
         try:
-            await self.api.logout_token(data.token)
+            await self._device.logout_token(data.token)
         except Exception as e:  # noqa: BLE001 - revoking is best effort
             log.debug(f"logout request failed: {e}")
             error = e

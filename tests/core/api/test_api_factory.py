@@ -19,7 +19,7 @@ FULL = AuthData(
 
 
 def test_create_api_wires_credentials(mocker: MockerFixture, tmp_path: Path):
-    service = AuthService(MemoryAuthStore(FULL), mocker.AsyncMock())
+    service = AuthService(MemoryAuthStore(FULL), mocker.AsyncMock(), mocker.AsyncMock())
 
     api = create_api(service, cache_path=tmp_path / "cache", omit_cache=True)
 
@@ -30,15 +30,15 @@ def test_create_api_wires_credentials(mocker: MockerFixture, tmp_path: Path):
 
 
 def test_create_api_requires_login(mocker: MockerFixture, tmp_path: Path):
-    service = AuthService(MemoryAuthStore(), mocker.AsyncMock())
+    service = AuthService(MemoryAuthStore(), mocker.AsyncMock(), mocker.AsyncMock())
 
     with pytest.raises(AuthRequiredError):
         create_api(service, cache_path=tmp_path / "cache")
 
 
 def test_client_refresh_updates_store(mocker: MockerFixture, tmp_path: Path):
-    auth_api = mocker.AsyncMock()
-    auth_api.refresh_token.return_value = SimpleNamespace(
+    device_client = mocker.AsyncMock()
+    device_client.refresh_token.return_value = SimpleNamespace(
         access_token="fresh", expires_in=10
     )
     store = MemoryAuthStore(FULL)
@@ -46,7 +46,7 @@ def test_client_refresh_updates_store(mocker: MockerFixture, tmp_path: Path):
     async def async_sleep(_):
         pass
 
-    service = AuthService(store, auth_api, sleep=async_sleep)
+    service = AuthService(store, device_client, mocker.AsyncMock(), sleep=async_sleep)
     api = create_api(service, cache_path=tmp_path / "cache")
 
     assert api.client.on_token_expiry is not None
