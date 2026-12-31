@@ -1,5 +1,4 @@
 import re
-from datetime import datetime
 
 from pydantic import BaseModel
 
@@ -21,10 +20,7 @@ def normalize_review_text(text: str | None = None) -> str:
 
 
 class AlbumReview(BaseModel):
-    source: str
-    lastUpdated: datetime
     text: str
-    summary: str
 
     def normalized_text(self) -> str:
         return normalize_review_text(self.text)

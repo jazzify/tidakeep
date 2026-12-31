@@ -7,7 +7,7 @@ from support import ALBUM_ID, NOW, TRACK_ID
 from tidakeep.core.api import AuthService, MemoryAuthStore
 from tidakeep.core.clients.auth import AndroidAuth, DeviceAuth
 from tidakeep.core.models.credentials import AuthData
-from tidakeep.core.models.tidal.resources import Track
+from tidakeep.core.models.tidal.resources import Track, TrackAlbum, TrackMediaMetadata
 
 
 @pytest.fixture
@@ -77,6 +77,6 @@ def track() -> Track:
         audioQuality="LOSSLESS",
         artist=None,
         artists=[],
-        album=Track.Album(id=ALBUM_ID, title="Stoney", cover="cover-uid"),
-        mediaMetadata=Track.MediaMetadata(tags=[]),
+        album=TrackAlbum(id=ALBUM_ID, title="Stoney", cover="cover-uid"),
+        mediaMetadata=TrackMediaMetadata(tags=[]),
     )

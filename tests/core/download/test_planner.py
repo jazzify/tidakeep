@@ -10,7 +10,15 @@ from support import ALBUM_ID, TRACK_ID, VIDEO_ID
 from tidakeep.core.download.planner import ResourcePlanner
 from tidakeep.core.models.downloader import PlanOptions
 from tidakeep.core.models.settings import Config, MetadataConfig
-from tidakeep.core.models.tidal.resources import Album, TidalResource, Track, Video
+from tidakeep.core.models.tidal.resources import (
+    Album,
+    AlbumArtist,
+    AlbumMediaMetadata,
+    TidalResource,
+    Track,
+    Video,
+    VideoAlbum,
+)
 
 NO_METADATA = Config(metadata=MetadataConfig(enable=False))
 
@@ -40,7 +48,7 @@ def _make(
 
 
 def _album() -> Album:
-    artist = Album.Artist(id=1, name="Post Malone", type="MAIN")
+    artist = AlbumArtist(name="Post Malone", type="MAIN")
     return Album.model_construct(
         id=ALBUM_ID,
         title="Stoney",
@@ -49,7 +57,7 @@ def _album() -> Album:
         type="ALBUM",
         artist=artist,
         artists=[artist],
-        mediaMetadata=Album.MediaMetadata(tags=[]),
+        mediaMetadata=AlbumMediaMetadata(tags=[]),
     )
 
 
@@ -62,7 +70,7 @@ def _video(album_id: int | None = None) -> Video:
         explicit=False,
         artists=[],
         artist=None,
-        album=Video.Album(id=album_id, title=None),
+        album=VideoAlbum(id=album_id, title=None),
     )
 
 

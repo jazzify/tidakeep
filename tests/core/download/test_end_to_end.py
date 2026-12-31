@@ -30,7 +30,14 @@ from tidakeep.core.models.settings import (
     M3UTemplatesConfig,
     MetadataConfig,
 )
-from tidakeep.core.models.tidal.resources import Album, TidalResource, Track, Video
+from tidakeep.core.models.tidal.resources import (
+    Album,
+    AlbumArtist,
+    AlbumMediaMetadata,
+    TidalResource,
+    Track,
+    Video,
+)
 from tidakeep.core.tidakeep import Tidakeep
 
 pytestmark = pytest.mark.skipif(
@@ -64,7 +71,7 @@ def setup(mocker: MockerFixture, tmp_path: Path, track: Track, media):
     """Return a function that runs a download against a fake Tidal."""
     served = {"kind": "flac"}
     track = track.model_copy(update={"duration": 1, "allowStreaming": True})
-    artist = Album.Artist(id=1, name="Post Malone", type="MAIN")
+    artist = AlbumArtist(name="Post Malone", type="MAIN")
     album = Album.model_construct(
         id=ALBUM_ID,
         title="Stoney",
@@ -73,7 +80,7 @@ def setup(mocker: MockerFixture, tmp_path: Path, track: Track, media):
         type="ALBUM",
         artist=artist,
         artists=[artist],
-        mediaMetadata=Album.MediaMetadata(tags=[]),
+        mediaMetadata=AlbumMediaMetadata(tags=[]),
     )
     video = Video.model_construct(
         id=VIDEO_ID,

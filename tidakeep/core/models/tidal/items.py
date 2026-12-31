@@ -54,10 +54,6 @@ class Entry(BaseModel):
 class SearchArtist(BaseModel):  # search-specific, fewer required fields
     id: int
     name: str
-    type: Literal["MAIN", "FEATURED"] | None = None
-    url: str | None = None
-    picture: str | None = None
-    popularity: int | None = None
 
 
 class SearchTopHit(BaseModel):
