@@ -1,3 +1,4 @@
+import re
 from logging import getLogger
 from pathlib import Path
 
@@ -5,11 +6,15 @@ from tidakeep.core.job import ItemJob
 
 log = getLogger(__name__)
 
+# a line starting like "[01:23"
+TIMESTAMP = re.compile(r"^\[\d+:\d{2}", re.MULTILINE)
+
 
 def write_lrc_file(job: ItemJob, file_path: Path) -> None:
     lyrics = job.tags.lyrics
 
-    if not lyrics.strip():
+    # an .lrc file is only of use with timed lyrics
+    if not TIMESTAMP.search(lyrics):
         return
 
     try:

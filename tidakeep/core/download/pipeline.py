@@ -82,7 +82,8 @@ class ItemPipeline:
         if not (self.options.metadata_lyrics or self.options.write_lrc_file):
             return ""
         try:
-            return (await self.api.get_track_lyrics(item.id)).subtitles
+            response = await self.api.get_track_lyrics(item.id)
+            return response.subtitles or response.lyrics or ""
         except ApiError as e:
             log.error(e)
             return ""

@@ -21,6 +21,8 @@ class SessionResponse(BaseModel):
 
 class TrackStream(BaseModel):
     trackId: int
+    # a preview must fail validation, not be saved as the full track
+    assetPresentation: Literal["FULL"]
     audioMode: Literal["STEREO", "DOLBY_ATMOS"]
     audioQuality: TrackQuality
     manifestMimeType: Literal["application/dash+xml", "application/vnd.tidal.bts"]
@@ -30,6 +32,7 @@ class TrackStream(BaseModel):
 
 
 class VideoStream(BaseModel):
+    assetPresentation: Literal["FULL"]
     videoQuality: StreamVideoQuality
     manifestMimeType: Literal["application/dash+xml", "application/vnd.tidal.emu"]
     manifest: str
@@ -38,7 +41,9 @@ class VideoStream(BaseModel):
 # It seemed like the search API doesn't return `artist.type`, so this is used instead of resources.Artist for search results to avoid validation errors.
 # FIXME: This can be discarded if we are okay with making the `type` field optional in resources.Artist, but I don't think it's my decision to make lol
 class TrackLyrics(BaseModel):
-    subtitles: str
+    # timed (LRC) lines; null when Tidal only has the plain text
+    subtitles: str | None = None
+    lyrics: str | None = None
 
 
 class AuthTokenResponse(BaseModel):
