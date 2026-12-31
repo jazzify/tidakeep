@@ -1,7 +1,7 @@
 from logging import getLogger
 from pathlib import Path
 
-from tidakeep.core.models.settings import Config
+from tidakeep.core.models.settings import M3UConfig
 from tidakeep.core.models.tidal.items import Track, Video
 from tidakeep.core.types import ChoiceResourceM3U
 
@@ -9,7 +9,7 @@ log = getLogger(__name__)
 
 
 def save_m3u(
-    settings: Config.M3UConfig,
+    settings: M3UConfig,
     download_path: Path,
     resource_type: ChoiceResourceM3U,
     filename: str,

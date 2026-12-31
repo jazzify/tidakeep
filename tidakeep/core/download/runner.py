@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from tidakeep.core.models.plan import ResourcePlan
-from tidakeep.core.models.settings import Config
+from tidakeep.core.models.settings import M3UConfig
 from tidakeep.core.models.tidal.items import Track, Video
 from tidakeep.core.models.tidal.resources import TidalResource
 from tidakeep.core.protocols import FailureSink
@@ -16,7 +16,7 @@ from .planner import ResourcePlanner, _track_info
 async def run_plan(
     plan: ResourcePlan,
     pipeline: ItemPipeline,
-    m3u_settings: Config.M3UConfig,
+    m3u_settings: M3UConfig,
     download_path: Path,
     on_error: FailureSink,
 ) -> None:
@@ -71,7 +71,7 @@ class DownloadRunner:
         self,
         planner: ResourcePlanner,
         pipeline: ItemPipeline,
-        m3u_settings: Config.M3UConfig,
+        m3u_settings: M3UConfig,
         download_path: Path,
         on_error: FailureSink,
     ) -> None:

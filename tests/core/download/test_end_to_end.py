@@ -24,7 +24,12 @@ from tidakeep.core.models.downloader import (
     ItemPipelineOptions,
     PlanOptions,
 )
-from tidakeep.core.models.settings import Config
+from tidakeep.core.models.settings import (
+    Config,
+    M3UConfig,
+    M3UTemplatesConfig,
+    MetadataConfig,
+)
 from tidakeep.core.models.tidal.resources import Album, TidalResource, Track, Video
 from tidakeep.core.tidakeep import Tidakeep
 
@@ -114,11 +119,11 @@ def setup(mocker: MockerFixture, tmp_path: Path, track: Track, media):
     fetch = mocker.patch(f"{MODULE}.stream_to_file", side_effect=fake_stream)
 
     config = Config(
-        metadata=Config.MetadataConfig(enable=True),
-        m3u=Config.M3UConfig(
+        metadata=MetadataConfig(enable=True),
+        m3u=M3UConfig(
             save=True,
             allowed=["album"],
-            templates=Config.M3UConfig.M3UTemplatesConfig(album="{album.title}"),
+            templates=M3UTemplatesConfig(album="{album.title}"),
         ),
     )
 

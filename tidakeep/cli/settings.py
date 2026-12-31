@@ -10,3 +10,4 @@ from tidakeep.core.settings import create_app_path, load_config_file
 
 APP_PATH = create_app_path()
 CONFIG = load_config_file(APP_PATH / CONFIG_FILENAME)
+print(CONFIG)

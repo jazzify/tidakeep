@@ -9,10 +9,10 @@ from support import ALBUM_ID, TRACK_ID, VIDEO_ID
 
 from tidakeep.core.download.planner import ResourcePlanner
 from tidakeep.core.models.downloader import PlanOptions
-from tidakeep.core.models.settings import Config
+from tidakeep.core.models.settings import Config, MetadataConfig
 from tidakeep.core.models.tidal.resources import Album, TidalResource, Track, Video
 
-NO_METADATA = Config(metadata=Config.MetadataConfig(enable=False))
+NO_METADATA = Config(metadata=MetadataConfig(enable=False))
 
 
 def _options(template: str, tmp_path: Path) -> PlanOptions:
@@ -133,7 +133,7 @@ def test_track_cover_comes_from_track_album_without_fetch(
     mocker: MockerFixture, tmp_path: Path, track
 ):
     config = Config(
-        metadata=Config.MetadataConfig(enable=False, cover=True),
+        metadata=MetadataConfig(enable=False, cover=True),
     )
     api, planner = _make(mocker, config, "{item.title}", tmp_path)
     api.get_track = mocker.AsyncMock(return_value=track)
