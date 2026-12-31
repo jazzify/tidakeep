@@ -1,11 +1,11 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 
-from tidakeep.core.models.tidal.items import Items
+from tidakeep.core.models.tidal.items import Page
 
 
-async def paginate[P: Items](
-    fetch: Callable[[int], Awaitable[P]],
-) -> AsyncIterator[P]:
+async def paginate[T](
+    fetch: Callable[[int], Awaitable[Page[T]]],
+) -> AsyncIterator[Page[T]]:
     """
     Yield pages from `fetch(offset)` until `totalNumberOfItems` is reached.
 

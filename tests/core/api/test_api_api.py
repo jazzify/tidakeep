@@ -11,11 +11,8 @@ from tidakeep.core.api.api import (
 from tidakeep.core.clients.tidal import TidalClient
 from tidakeep.core.exceptions import ApiErrorLyrics
 from tidakeep.core.models.tidal.items import (
-    AlbumItems,
-    AlbumItemsCredits,
-    ArtistAlbumsItems,
-    MixItems,
-    PlaylistItems,
+    Entry,
+    Page,
     Search,
 )
 from tidakeep.core.models.tidal.resources import (
@@ -65,7 +62,7 @@ def test_get_album(api: TidalAPI, mock_client: MockType):
 def test_get_album_items(api: TidalAPI, mock_client: MockType):
     asyncio.run(api.get_album_items(1))
     mock_client.fetch.assert_awaited_once_with(
-        AlbumItems,
+        Page[Entry],
         "albums/1/items",
         {"countryCode": "US", "limit": Limits.ALBUM_ITEMS, "offset": 0},
         cache_ttl=METADATA_CACHE_TTL,
@@ -75,7 +72,7 @@ def test_get_album_items(api: TidalAPI, mock_client: MockType):
 def test_get_album_items_credits(api: TidalAPI, mock_client: MockType):
     asyncio.run(api.get_album_items_credits(1))
     mock_client.fetch.assert_awaited_once_with(
-        AlbumItemsCredits,
+        Page[Entry],
         "albums/1/items/credits",
         {"countryCode": "US", "limit": Limits.ALBUM_ITEMS, "offset": 0},
         cache_ttl=METADATA_CACHE_TTL,
@@ -92,7 +89,7 @@ def test_get_artist(api: TidalAPI, mock_client: MockType):
 def test_get_artist_albums(api: TidalAPI, mock_client: MockType):
     asyncio.run(api.get_artist_albums(1))
     mock_client.fetch.assert_awaited_once_with(
-        ArtistAlbumsItems,
+        Page[Album],
         "artists/1/albums",
         {
             "countryCode": "US",
@@ -107,7 +104,7 @@ def test_get_artist_albums(api: TidalAPI, mock_client: MockType):
 def test_get_mix(api: TidalAPI, mock_client: MockType):
     asyncio.run(api.get_mix_items("abcd-1234"))
     mock_client.fetch.assert_awaited_once_with(
-        MixItems,
+        Page[Entry],
         "mixes/abcd-1234/items",
         {"countryCode": "US", "limit": Limits.MIX_ITEMS, "offset": 0},
         cache_ttl=METADATA_CACHE_TTL,
@@ -135,7 +132,7 @@ def test_get_playlist(api: TidalAPI, mock_client: MockType):
 def test_get_playlist_items(api: TidalAPI, mock_client: MockType):
     asyncio.run(api.get_playlist_items("uuid"))
     mock_client.fetch.assert_awaited_once_with(
-        PlaylistItems,
+        Page[Entry],
         "playlists/uuid/items",
         {"countryCode": "US", "limit": Limits.PLAYLIST_ITEMS, "offset": 0},
     )

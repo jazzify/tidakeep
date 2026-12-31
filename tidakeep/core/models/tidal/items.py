@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from tidakeep.core.types import ItemType
 
@@ -12,87 +12,43 @@ from .resources import (
 )
 
 
-class Items(BaseModel):
+class Page[T](BaseModel):
+    """One page of a paginated Tidal listing."""
+
     limit: int
     offset: int
     totalNumberOfItems: int
+    items: list[T]
 
 
-class ArtistAlbumsItems(Items):
-    items: list[Album]
+class Contributor(BaseModel):
+    name: str
+    id: int | None = None
 
 
-class ArtistVideosItems(Items):
-    items: list[Video]
+class CreditEntry(BaseModel):
+    type: str
+    contributors: list[Contributor]
 
 
-class AlbumItems(Items):
-    class VideoItem(BaseModel):
-        item: Video
-        type: ItemType = "video"
+class Entry(BaseModel):
+    """One track or video of a listing; only the credits endpoint fills `credits`."""
 
-    class TrackItem(BaseModel):
-        item: Track
-        type: ItemType = "track"
+    # `type` must stay before `item`: the validator reads it from `info.data`,
+    # which only holds fields that were validated before `item`.
+    type: ItemType
+    item: Track | Video
+    credits: list[CreditEntry] = []
 
-    items: list[TrackItem | VideoItem]
-
-
-class AlbumItemsCredits(Items):
-    class ItemWithCredits(BaseModel):
-        class CreditsEntry(BaseModel):
-            class Contributor(BaseModel):
-                name: str
-                id: int | None = None
-
-            type: str
-            contributors: list[Contributor]
-
-        credits: list[CreditsEntry]
-
-    class VideoItem(ItemWithCredits):
-        item: Video
-        type: ItemType = "video"
-
-    class TrackItem(ItemWithCredits):
-        item: Track
-        type: ItemType = "track"
-
-    items: list[TrackItem | VideoItem]
-
-
-class PlaylistItems(Items):
-    class PlaylistVideoItem(BaseModel):
-        class PlaylistVideo(Video):
-            dateAdded: str
-            index: int
-            itemUuid: str
-
-        item: PlaylistVideo
-        type: ItemType = "video"
-        cut: None
-
-    class PlaylistTrackItem(BaseModel):
-        class PlaylistTrack(Track):
-            dateAdded: str
-            index: int
-            itemUuid: str
-            # playlist tracks albums have releasedate,
-            # but tracks alone do not lol
-
-        item: PlaylistTrack
-        type: ItemType = "track"
-        cut: None
-
-    items: list[PlaylistTrackItem | PlaylistVideoItem]
-
-
-class MixItems(Items):
-    class MixItem(BaseModel):
-        item: Track
-        type: ItemType = "track"
-
-    items: list[MixItem]
+    @field_validator("item", mode="before")
+    @classmethod
+    def parse_item_by_type(cls, v, info):
+        if isinstance(v, dict):
+            if info.data.get("type") == "video":
+                return Video.model_validate(v)
+            if info.data.get("type") == "track":
+                return Track.model_validate(v)
+        return v
 
 
 class SearchArtist(BaseModel):  # search-specific, fewer required fields
@@ -104,29 +60,15 @@ class SearchArtist(BaseModel):  # search-specific, fewer required fields
     popularity: int | None = None
 
 
+class SearchTopHit(BaseModel):
+    value: SearchArtist | Track | Playlist | Album
+    type: Literal["ARTISTS", "TRACKS", "PLAYLISTS", "ALBUMS"]
+
+
 class Search(BaseModel):
-    class Artists(Items):
-        items: list[SearchArtist]  # ← uses the inner model, not resources.Artist
-
-    class Albums(Items):
-        items: list[Album]
-
-    class Playlists(Items):
-        items: list[Playlist]
-
-    class Tracks(Items):
-        items: list[Track]
-
-    class Videos(Items):
-        items: list[Video]
-
-    class TopHit(BaseModel):
-        value: SearchArtist | Track | Playlist | Album
-        type: Literal["ARTISTS", "TRACKS", "PLAYLISTS", "ALBUMS"]
-
-    artists: Artists
-    albums: Albums
-    playlists: Playlists
-    tracks: Tracks
-    videos: Videos
-    topHit: TopHit | None = None
+    artists: Page[SearchArtist]
+    albums: Page[Album]
+    playlists: Page[Playlist]
+    tracks: Page[Track]
+    videos: Page[Video]
+    topHit: SearchTopHit | None = None

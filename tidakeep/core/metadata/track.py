@@ -10,7 +10,7 @@ from mutagen.flac import Picture
 from mutagen.mp4 import MP4 as MutagenMP4
 from mutagen.mp4 import MP4Cover
 
-from tidakeep.core.models.tidal.items import AlbumItemsCredits, Track
+from tidakeep.core.models.tidal.items import CreditEntry, Track
 
 log = logging.getLogger("tidakeep")
 
@@ -28,9 +28,7 @@ class Metadata:
     isrc: str
     bpm: str | None = None
     lyrics: str | None = None
-    credits: list[AlbumItemsCredits.ItemWithCredits.CreditsEntry] = field(
-        default_factory=list
-    )
+    credits: list[CreditEntry] = field(default_factory=list)
     cover_data: bytes | None = None
     comment: str = ""
 
@@ -114,11 +112,9 @@ def add_m4a_metadata(track_path: Path, metadata: Metadata) -> None:
     mutagen.save()
 
 
-def sort_credits_contributors(
-    entries: list[AlbumItemsCredits.ItemWithCredits.CreditsEntry],
-):
+def sort_credits_contributors(entries: list[CreditEntry]):
     """
-    Sorts the contributors within each CreditsEntry alphabetically by surname.
+    Sorts the contributors within each CreditEntry alphabetically by surname.
 
     It assumes the surname is the last word in the contributor's name.
     """
@@ -133,10 +129,8 @@ def sort_credits_contributors(
         )
 
 
-def normalize_credits_keys(
-    entries: list[AlbumItemsCredits.ItemWithCredits.CreditsEntry],
-) -> None:
-    valid_entries: list[AlbumItemsCredits.ItemWithCredits.CreditsEntry] = []
+def normalize_credits_keys(entries: list[CreditEntry]) -> None:
+    valid_entries: list[CreditEntry] = []
 
     for entry in entries:
         try:
@@ -170,9 +164,7 @@ def add_track_metadata(
     album_artist: str = "",
     lyrics: str = "",
     cover_data: bytes | None = None,
-    credits_contributors: (
-        list[AlbumItemsCredits.ItemWithCredits.CreditsEntry] | None
-    ) = None,
+    credits_contributors: list[CreditEntry] | None = None,
     comment: str = "",
 ) -> None:
     """Add FLAC or M4A metadata based on file extension."""

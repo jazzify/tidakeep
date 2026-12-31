@@ -248,7 +248,11 @@ class ResourcePlanner:
         ):
             for mix_item in mix_items.items:
                 try:
-                    if needs_album:
+                    if (
+                        needs_album
+                        and mix_item.item.album
+                        and mix_item.item.album.id is not None
+                    ):
                         album = await self.api.get_album(mix_item.item.album.id)
                     else:
                         album = None

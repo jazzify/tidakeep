@@ -5,13 +5,9 @@ from tidakeep.core.constants import TRACK_QUALITY_LADDER
 from tidakeep.core.exceptions import ApiError, ApiErrorLyrics
 from tidakeep.core.models.tidal.items import (
     Album,
-    AlbumItems,
-    AlbumItemsCredits,
-    ArtistAlbumsItems,
-    ArtistVideosItems,
-    MixItems,
+    Entry,
+    Page,
     Playlist,
-    PlaylistItems,
     Search,
     Track,
     Video,
@@ -71,9 +67,9 @@ class TidalAPI:
 
     async def get_album_items(
         self, album_id: ID, limit: int = Limits.ALBUM_ITEMS, offset: int = 0
-    ) -> AlbumItems:
+    ) -> Page[Entry]:
         return await self.client.fetch(
-            AlbumItems,
+            Page[Entry],
             f"albums/{album_id}/items",
             {
                 "countryCode": self.country_code,
@@ -85,9 +81,9 @@ class TidalAPI:
 
     async def get_album_items_credits(
         self, album_id: ID, limit: int = Limits.ALBUM_ITEMS, offset: int = 0
-    ) -> AlbumItemsCredits:
+    ) -> Page[Entry]:
         return await self.client.fetch(
-            AlbumItemsCredits,
+            Page[Entry],
             f"albums/{album_id}/items/credits",
             {
                 "countryCode": self.country_code,
@@ -118,9 +114,9 @@ class TidalAPI:
         artist_id: ID,
         limit: int = Limits.ARTIST_VIDEOS,
         offset: int = 0,
-    ) -> ArtistVideosItems:
+    ) -> Page[Video]:
         return await self.client.fetch(
-            ArtistVideosItems,
+            Page[Video],
             f"artists/{artist_id}/videos",
             {
                 "countryCode": self.country_code,
@@ -136,9 +132,9 @@ class TidalAPI:
         limit: int = Limits.ARTIST_ALBUMS,
         offset: int = 0,
         filter: ArtistAlbumsFilter = "ALBUMS",
-    ) -> ArtistAlbumsItems:
+    ) -> Page[Album]:
         return await self.client.fetch(
-            ArtistAlbumsItems,
+            Page[Album],
             f"artists/{artist_id}/albums",
             {
                 "countryCode": self.country_code,
@@ -154,9 +150,9 @@ class TidalAPI:
         mix_id: str,
         limit: int = Limits.MIX_ITEMS,
         offset: int = 0,
-    ) -> MixItems:
+    ) -> Page[Entry]:
         return await self.client.fetch(
-            MixItems,
+            Page[Entry],
             f"mixes/{mix_id}/items",
             {
                 "countryCode": self.country_code,
@@ -182,9 +178,9 @@ class TidalAPI:
 
     async def get_playlist_items(
         self, playlist_uuid: str, limit: int = Limits.PLAYLIST_ITEMS, offset: int = 0
-    ) -> PlaylistItems:
+    ) -> Page[Entry]:
         return await self.client.fetch(
-            PlaylistItems,
+            Page[Entry],
             f"playlists/{playlist_uuid}/items",
             {
                 "countryCode": self.country_code,
