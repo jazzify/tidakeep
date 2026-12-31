@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 from pytest_mock import MockerFixture
+from support import auth_data
 
 from tidakeep.cli import state
 from tidakeep.core.api import AuthService, MemoryAuthStore
@@ -10,11 +11,6 @@ from tidakeep.core.clients.auth import DeviceAuth
 from tidakeep.core.exceptions import CLIValidationException
 from tidakeep.core.models.credentials import AuthData
 from tidakeep.core.tidakeep import Tidakeep
-
-
-@pytest.fixture(autouse=True)
-def reset_state(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(state, "_tidakeep", None)
 
 
 def test_get_tidakeep_before_init_fails():
@@ -44,10 +40,7 @@ def test_logged_in_tidakeep_requires_login(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_logged_in_tidakeep_returns_instance(monkeypatch: pytest.MonkeyPatch):
-    data = AuthData(
-        token="t", refresh_token="r", user_id="1", country_code="US", expires_at=0
-    )
-    fake = SimpleNamespace(auth=AuthService(MemoryAuthStore(data), DeviceAuth()))
+    fake = SimpleNamespace(auth=AuthService(MemoryAuthStore(auth_data()), DeviceAuth()))
     monkeypatch.setattr(state, "_tidakeep", fake)
 
     assert state.get_authenticated_tidakeep() is fake

@@ -91,29 +91,24 @@ def _make_response(mocker: MockerFixture, body=None, status: int = 200):
     return response
 
 
-def _make_mock_session(mocker: MockerFixture, response):
+def _make_mock_session(mocker: MockerFixture, async_cm, response):
     """Patch aiohttp.ClientSession so every request returns `response`."""
-    request_cm = mocker.MagicMock()  # MagicMock supports `async with`
-    request_cm.__aenter__.return_value = response
-    request_cm.__aexit__.return_value = False
+    request_cm = async_cm(response)
 
     session = mocker.MagicMock()
     session.post.return_value = request_cm
     session.get.return_value = request_cm
 
-    session_cm = mocker.MagicMock()
-    session_cm.__aenter__.return_value = session
-    session_cm.__aexit__.return_value = False
-
     mocker.patch(
-        "tidakeep.core.clients.auth.aiohttp.ClientSession", return_value=session_cm
+        "tidakeep.core.clients.auth.aiohttp.ClientSession",
+        return_value=async_cm(session),
     )
     return session
 
 
-def test_request_device_code(mocker: MockerFixture):
+def test_request_device_code(mocker: MockerFixture, async_cm):
     response = _make_response(mocker, DEVICE_BODY)
-    session = _make_mock_session(mocker, response)
+    session = _make_mock_session(mocker, async_cm, response)
 
     client = DeviceAuth()
     result = asyncio.run(client._request_device_code())
@@ -126,8 +121,8 @@ def test_request_device_code(mocker: MockerFixture):
     assert result == AuthDeviceResponse.model_validate(DEVICE_BODY)
 
 
-def test_request_token_returns_model_on_200(mocker: MockerFixture):
-    _make_mock_session(mocker, _make_response(mocker, AUTH_BODY))
+def test_request_token_returns_model_on_200(mocker: MockerFixture, async_cm):
+    _make_mock_session(mocker, async_cm, _make_response(mocker, AUTH_BODY))
 
     result = asyncio.run(DeviceAuth()._request_token("device123"))
 
@@ -135,8 +130,10 @@ def test_request_token_returns_model_on_200(mocker: MockerFixture):
     assert result.refresh_token == "refresh123"
 
 
-def test_request_token_raises_on_oauth_error(mocker: MockerFixture):
-    _make_mock_session(mocker, _make_response(mocker, OAUTH_ERROR, status=400))
+def test_request_token_raises_on_oauth_error(mocker: MockerFixture, async_cm):
+    _make_mock_session(
+        mocker, async_cm, _make_response(mocker, OAUTH_ERROR, status=400)
+    )
 
     with pytest.raises(AuthClientError) as exc_info:
         asyncio.run(DeviceAuth()._request_token("device123"))
@@ -144,8 +141,8 @@ def test_request_token_raises_on_oauth_error(mocker: MockerFixture):
     assert exc_info.value.error == "invalid_grant"
 
 
-def test_refresh_token(mocker: MockerFixture):
-    session = _make_mock_session(mocker, _make_response(mocker, AUTH_BODY))
+def test_refresh_token(mocker: MockerFixture, async_cm):
+    session = _make_mock_session(mocker, async_cm, _make_response(mocker, AUTH_BODY))
     client = DeviceAuth()
 
     result = asyncio.run(client.refresh_token("token"))
@@ -159,26 +156,30 @@ def test_refresh_token(mocker: MockerFixture):
 
 
 @pytest.mark.parametrize("client_class", [DeviceAuth, AndroidAuth])
-def test_refresh_token_raises_on_oauth_error(mocker: MockerFixture, client_class):
-    _make_mock_session(mocker, _make_response(mocker, OAUTH_ERROR, status=400))
+def test_refresh_token_raises_on_oauth_error(
+    mocker: MockerFixture, client_class, async_cm
+):
+    _make_mock_session(
+        mocker, async_cm, _make_response(mocker, OAUTH_ERROR, status=400)
+    )
 
     with pytest.raises(AuthClientError):
         asyncio.run(client_class().refresh_token("token"))
 
 
-def test_non_json_error_page_raises_http_error(mocker: MockerFixture):
+def test_non_json_error_page_raises_http_error(mocker: MockerFixture, async_cm):
     response = _make_response(mocker, status=502)
     response.json.side_effect = ValueError("not json")
     response.raise_for_status.side_effect = aiohttp.ClientError("bad gateway")
-    _make_mock_session(mocker, response)
+    _make_mock_session(mocker, async_cm, response)
 
     with pytest.raises(aiohttp.ClientError):
         asyncio.run(DeviceAuth()._request_device_code())
 
 
-def test_android_exchange_code_sends_code_and_verifier(mocker: MockerFixture):
+def test_android_exchange_code_sends_code_and_verifier(mocker: MockerFixture, async_cm):
     body = {"access_token": "a", "expires_in": 3600}
-    session = _make_mock_session(mocker, _make_response(mocker, body))
+    session = _make_mock_session(mocker, async_cm, _make_response(mocker, body))
 
     result = asyncio.run(AndroidAuth()._exchange_code("the-code", "the-verifier"))
     assert isinstance(result, AuthTokenResponse)
@@ -199,8 +200,8 @@ def test_android_auth_url_has_matching_pkce_challenge():
     assert len(verifier) == 128
 
 
-def test_logout_token(mocker: MockerFixture):
-    session = _make_mock_session(mocker, _make_response(mocker))
+def test_logout_token(mocker: MockerFixture, async_cm):
+    session = _make_mock_session(mocker, async_cm, _make_response(mocker))
 
     asyncio.run(DeviceAuth().logout_token("token"))
 
@@ -210,17 +211,17 @@ def test_logout_token(mocker: MockerFixture):
     )
 
 
-def test_android_refresh_token_returns_model(mocker: MockerFixture):
+def test_android_refresh_token_returns_model(mocker: MockerFixture, async_cm):
     body = {"access_token": "a", "expires_in": 3600}
-    _make_mock_session(mocker, _make_response(mocker, body))
+    _make_mock_session(mocker, async_cm, _make_response(mocker, body))
 
     result = asyncio.run(AndroidAuth().refresh_token("token"))
 
     assert isinstance(result, AuthTokenResponse)
 
 
-def test_android_get_session_returns_model(mocker: MockerFixture):
-    _make_mock_session(mocker, _make_response(mocker, SESSION_BODY))
+def test_android_get_session_returns_model(mocker: MockerFixture, async_cm):
+    _make_mock_session(mocker, async_cm, _make_response(mocker, SESSION_BODY))
 
     result = asyncio.run(AndroidAuth()._get_session("token"))
 

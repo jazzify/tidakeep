@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from pytest_mock import MockerFixture
+from support import auth_data
 
 from tidakeep.core.api import AuthService, MemoryAuthStore
 from tidakeep.core.exceptions import AuthRequiredError
@@ -14,9 +15,7 @@ from tidakeep.core.models.tidal.resources import TidalResource
 from tidakeep.core.tidakeep import Tidakeep
 from tidakeep.core.types import PlanErrorKind
 
-FULL = AuthData(
-    token="tok", refresh_token="ref", expires_at=0, user_id="1", country_code="US"
-)
+FULL = auth_data()
 
 
 def make(mocker: MockerFixture, tmp_path: Path, data: AuthData | None = FULL, **kw):

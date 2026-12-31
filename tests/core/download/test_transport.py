@@ -6,7 +6,7 @@ from pytest_mock import MockerFixture
 from tidakeep.core.download.transport import STREAM_TIMEOUT, stream_to_file
 
 
-def _response(mocker: MockerFixture, chunks: list[bytes]):
+def _response(mocker: MockerFixture, async_cm, chunks: list[bytes]):
     content = mocker.Mock()
 
     async def iter_chunked(size: int):
@@ -17,17 +17,16 @@ def _response(mocker: MockerFixture, chunks: list[bytes]):
 
     res = mocker.Mock()
     res.content = content
-    cm = mocker.Mock()
-    cm.__aenter__ = mocker.AsyncMock(return_value=res)
-    cm.__aexit__ = mocker.AsyncMock(return_value=False)
-    return cm
+    return async_cm(res)
 
 
-def test_stream_to_file_uses_given_session(mocker: MockerFixture, tmp_path: Path):
+def test_stream_to_file_uses_given_session(
+    mocker: MockerFixture, tmp_path: Path, async_cm
+):
     session = mocker.Mock()
     session.get.side_effect = [
-        _response(mocker, [b"abc", b"def"]),
-        _response(mocker, [b"ghi"]),
+        _response(mocker, async_cm, [b"abc", b"def"]),
+        _response(mocker, async_cm, [b"ghi"]),
     ]
     destination = tmp_path / "file.bin"
     progress: list[int] = []
@@ -48,12 +47,14 @@ def test_stream_to_file_uses_given_session(mocker: MockerFixture, tmp_path: Path
         assert call.kwargs["timeout"] is STREAM_TIMEOUT
 
 
-def test_stream_to_file_does_not_create_session(mocker: MockerFixture, tmp_path: Path):
+def test_stream_to_file_does_not_create_session(
+    mocker: MockerFixture, tmp_path: Path, async_cm
+):
     client_session = mocker.patch(
         "tidakeep.core.download.transport.aiohttp.ClientSession"
     )
     session = mocker.Mock()
-    session.get.return_value = _response(mocker, [b"x"])
+    session.get.return_value = _response(mocker, async_cm, [b"x"])
 
     asyncio.run(
         stream_to_file(["https://a"], tmp_path / "file.bin", lambda _: None, session)

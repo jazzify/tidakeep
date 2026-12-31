@@ -4,18 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 from pytest_mock import MockerFixture
+from support import auth_data
 
 from tidakeep.core.api import AuthService, MemoryAuthStore, TidalAPI, create_api
 from tidakeep.core.exceptions import AuthRequiredError
-from tidakeep.core.models.credentials import AuthData
 
-FULL = AuthData(
-    token="tok",
-    refresh_token="ref",
-    expires_at=0,
-    user_id="42",
-    country_code="CO",
-)
+FULL = auth_data(user_id="42", country_code="CO")
 
 
 def test_create_api_wires_credentials(mocker: MockerFixture, tmp_path: Path):

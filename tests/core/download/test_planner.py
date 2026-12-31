@@ -5,15 +5,12 @@ from types import SimpleNamespace
 from typing import Any
 
 from pytest_mock import MockerFixture
+from support import ALBUM_ID, TRACK_ID, VIDEO_ID
 
 from tidakeep.core.download.planner import ResourcePlanner
 from tidakeep.core.models.downloader import PlanOptions
 from tidakeep.core.models.settings import Config
 from tidakeep.core.models.tidal.resources import Album, TidalResource, Track, Video
-
-TRACK_ID = 77662595
-ALBUM_ID = 465173294
-VIDEO_ID = 113483426
 
 NO_METADATA = Config(metadata=Config.MetadataConfig(enable=False))
 
@@ -40,25 +37,6 @@ def _make(
         on_error=mocker.Mock(),
     )
     return api, planner
-
-
-def _track() -> Track:
-    return Track.model_construct(
-        id=TRACK_ID,
-        title="Congratulations",
-        trackNumber=1,
-        volumeNumber=1,
-        version=None,
-        copyright=None,
-        bpm=None,
-        isrc="US",
-        explicit=False,
-        audioQuality="LOSSLESS",
-        artist=None,
-        artists=[],
-        album=Track.Album(id=ALBUM_ID, title="Stoney", cover="cover-uid"),
-        mediaMetadata=Track.MediaMetadata(tags=[]),
-    )
 
 
 def _album() -> Album:
@@ -98,9 +76,9 @@ def _playlist() -> SimpleNamespace:
     )
 
 
-def _playlist_page() -> SimpleNamespace:
+def _playlist_page(track: Track) -> SimpleNamespace:
     return SimpleNamespace(
-        items=[SimpleNamespace(item=_track(), type="track")],
+        items=[SimpleNamespace(item=track, type="track")],
         limit=20,
         offset=0,
         totalNumberOfItems=1,
@@ -110,9 +88,11 @@ def _playlist_page() -> SimpleNamespace:
 # _track
 
 
-def test_track_skips_album_fetch_when_unused(mocker: MockerFixture, tmp_path: Path):
+def test_track_skips_album_fetch_when_unused(
+    mocker: MockerFixture, tmp_path: Path, track
+):
     api, planner = _make(mocker, NO_METADATA, "{item.title}", tmp_path)
-    api.get_track = mocker.AsyncMock(return_value=_track())
+    api.get_track = mocker.AsyncMock(return_value=track)
     api.get_album = mocker.AsyncMock()
 
     plan = asyncio.run(planner._track(TidalResource(type="track", id=str(TRACK_ID))))
@@ -124,9 +104,9 @@ def test_track_skips_album_fetch_when_unused(mocker: MockerFixture, tmp_path: Pa
     assert work.metadata.artist == ""
 
 
-def test_track_fetches_album_for_template(mocker: MockerFixture, tmp_path: Path):
+def test_track_fetches_album_for_template(mocker: MockerFixture, tmp_path: Path, track):
     api, planner = _make(mocker, NO_METADATA, "{album.title}/{item.title}", tmp_path)
-    api.get_track = mocker.AsyncMock(return_value=_track())
+    api.get_track = mocker.AsyncMock(return_value=track)
     api.get_album = mocker.AsyncMock(return_value=_album())
 
     plan = asyncio.run(planner._track(TidalResource(type="track", id=str(TRACK_ID))))
@@ -138,9 +118,9 @@ def test_track_fetches_album_for_template(mocker: MockerFixture, tmp_path: Path)
     assert work.metadata.artist == "Post Malone"
 
 
-def test_track_fetches_album_for_tags(mocker: MockerFixture, tmp_path: Path):
+def test_track_fetches_album_for_tags(mocker: MockerFixture, tmp_path: Path, track):
     api, planner = _make(mocker, Config(), "{item.title}", tmp_path)
-    api.get_track = mocker.AsyncMock(return_value=_track())
+    api.get_track = mocker.AsyncMock(return_value=track)
     api.get_album = mocker.AsyncMock(return_value=_album())
 
     plan = asyncio.run(planner._track(TidalResource(type="track", id=str(TRACK_ID))))
@@ -150,13 +130,13 @@ def test_track_fetches_album_for_tags(mocker: MockerFixture, tmp_path: Path):
 
 
 def test_track_cover_comes_from_track_album_without_fetch(
-    mocker: MockerFixture, tmp_path: Path
+    mocker: MockerFixture, tmp_path: Path, track
 ):
     config = Config(
         metadata=Config.MetadataConfig(enable=False, cover=True),
     )
     api, planner = _make(mocker, config, "{item.title}", tmp_path)
-    api.get_track = mocker.AsyncMock(return_value=_track())
+    api.get_track = mocker.AsyncMock(return_value=track)
     api.get_album = mocker.AsyncMock()
 
     plan = asyncio.run(planner._track(TidalResource(type="track", id=str(TRACK_ID))))
@@ -195,10 +175,12 @@ def test_video_fetches_album_for_template(mocker: MockerFixture, tmp_path: Path)
 # _playlist
 
 
-def test_playlist_skips_album_fetch_when_unused(mocker: MockerFixture, tmp_path: Path):
+def test_playlist_skips_album_fetch_when_unused(
+    mocker: MockerFixture, tmp_path: Path, track
+):
     api, planner = _make(mocker, NO_METADATA, "{playlist.title}/{item.title}", tmp_path)
     api.get_playlist = mocker.AsyncMock(return_value=_playlist())
-    api.get_playlist_items = mocker.AsyncMock(return_value=_playlist_page())
+    api.get_playlist_items = mocker.AsyncMock(return_value=_playlist_page(track))
     api.get_album = mocker.AsyncMock()
 
     plan = asyncio.run(planner._playlist(TidalResource(type="playlist", id="uuid")))
@@ -207,10 +189,12 @@ def test_playlist_skips_album_fetch_when_unused(mocker: MockerFixture, tmp_path:
     assert plan.items[0].file_path == "My Playlist/Congratulations.*"
 
 
-def test_playlist_fetches_album_for_template(mocker: MockerFixture, tmp_path: Path):
+def test_playlist_fetches_album_for_template(
+    mocker: MockerFixture, tmp_path: Path, track
+):
     api, planner = _make(mocker, NO_METADATA, "{album.title}/{item.title}", tmp_path)
     api.get_playlist = mocker.AsyncMock(return_value=_playlist())
-    api.get_playlist_items = mocker.AsyncMock(return_value=_playlist_page())
+    api.get_playlist_items = mocker.AsyncMock(return_value=_playlist_page(track))
     api.get_album = mocker.AsyncMock(return_value=_album())
 
     plan = asyncio.run(planner._playlist(TidalResource(type="playlist", id="uuid")))

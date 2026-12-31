@@ -17,6 +17,13 @@ class DummyModel(BaseModel):
     foo: str
 
 
+def _response(mocker: MockerFixture, async_cm, status: int, data: dict):
+    res = mocker.Mock()
+    res.status = status
+    res.text = mocker.AsyncMock(return_value=json.dumps(data))
+    return async_cm(res)
+
+
 def _make_client(
     mocker: MockerFixture,
     tmp_path: Path,
@@ -32,16 +39,6 @@ def _make_client(
     session.close = mocker.AsyncMock()
     mocker.patch.object(client, "_ensure_session", return_value=session)
     return client, session
-
-
-def _response(mocker: MockerFixture, status: int, data: dict):
-    res = mocker.Mock()
-    res.status = status
-    res.text = mocker.AsyncMock(return_value=json.dumps(data))
-    cm = mocker.Mock()
-    cm.__aenter__ = mocker.AsyncMock(return_value=res)
-    cm.__aexit__ = mocker.AsyncMock(return_value=False)
-    return cm
 
 
 _UNAUTHORIZED = {"status": 401, "subStatus": "11002", "userMessage": "expired"}
@@ -110,13 +107,15 @@ def test_get_session_returns_shared_session(mocker: MockerFixture, tmp_path: Pat
     ensure.assert_called_once_with()
 
 
-def test_fetch_success_caches_and_dumps_debug(mocker: MockerFixture, tmp_path: Path):
+def test_fetch_success_caches_and_dumps_debug(
+    mocker: MockerFixture, tmp_path: Path, async_cm
+):
     mocker.patch("tidakeep.core.clients.tidal.API_URL", "https://api.test")
     mocker.patch("tidakeep.core.clients.tidal.restrict_to_owner")
 
     async def run():
         client, session = _make_client(mocker, tmp_path, debug_path=tmp_path)
-        session.get.return_value = _response(mocker, 200, {"foo": "bar"})
+        session.get.return_value = _response(mocker, async_cm, 200, {"foo": "bar"})
 
         result = await client.fetch(
             DummyModel, "albums/123", {"limit": 10}, cache_ttl=999
@@ -155,7 +154,7 @@ def test_fetch_success_caches_and_dumps_debug(mocker: MockerFixture, tmp_path: P
 
 
 def test_debug_dumps_do_not_collide_and_restrict_directory(
-    mocker: MockerFixture, tmp_path: Path
+    mocker: MockerFixture, tmp_path: Path, async_cm
 ):
     mocker.patch("tidakeep.core.clients.tidal.API_URL", "https://api.test")
     mocker.patch("tidakeep.core.clients.tidal.time_ns", side_effect=[1, 2])
@@ -165,8 +164,8 @@ def test_debug_dumps_do_not_collide_and_restrict_directory(
     async def run():
         client, session = _make_client(mocker, tmp_path, debug_path=debug_dir)
         session.get.side_effect = [
-            _response(mocker, 200, {"foo": "a"}),
-            _response(mocker, 200, {"foo": "b"}),
+            _response(mocker, async_cm, 200, {"foo": "a"}),
+            _response(mocker, async_cm, 200, {"foo": "b"}),
         ]
 
         await client.fetch(DummyModel, "albums/1", {"limit": 10})
@@ -191,10 +190,12 @@ def test_debug_dumps_do_not_collide_and_restrict_directory(
     }
 
 
-def test_fetch_without_ttl_bypasses_cache(mocker: MockerFixture, tmp_path: Path):
+def test_fetch_without_ttl_bypasses_cache(
+    mocker: MockerFixture, tmp_path: Path, async_cm
+):
     async def run():
         client, session = _make_client(mocker, tmp_path)
-        session.get.return_value = _response(mocker, 200, {"foo": "bar"})
+        session.get.return_value = _response(mocker, async_cm, 200, {"foo": "bar"})
 
         await client.fetch(DummyModel, "albums/1", {"a": 1}, cache_ttl=60)
         await client.fetch(DummyModel, "albums/1", {"a": 1})
@@ -208,11 +209,12 @@ def test_fetch_without_ttl_bypasses_cache(mocker: MockerFixture, tmp_path: Path)
     asyncio.run(run())
 
 
-def test_fetch_error_raises_api_error(mocker: MockerFixture, tmp_path: Path):
+def test_fetch_error_raises_api_error(mocker: MockerFixture, tmp_path: Path, async_cm):
     async def run():
         client, session = _make_client(mocker, tmp_path)
         session.get.return_value = _response(
             mocker,
+            async_cm,
             400,
             {
                 "status": 400,
@@ -229,13 +231,15 @@ def test_fetch_error_raises_api_error(mocker: MockerFixture, tmp_path: Path):
     asyncio.run(run())
 
 
-def test_fetch_refreshes_token_once_on_401(mocker: MockerFixture, tmp_path: Path):
+def test_fetch_refreshes_token_once_on_401(
+    mocker: MockerFixture, tmp_path: Path, async_cm
+):
     async def run():
         on_expiry = mocker.AsyncMock(return_value="new-token")
         client, session = _make_client(mocker, tmp_path, expiry_callback=on_expiry)
         session.get.side_effect = [
-            _response(mocker, 401, _UNAUTHORIZED),
-            _response(mocker, 200, {"foo": "bar"}),
+            _response(mocker, async_cm, 401, _UNAUTHORIZED),
+            _response(mocker, async_cm, 200, {"foo": "bar"}),
         ]
 
         assert (await client.fetch(DummyModel, "albums/1")).foo == "bar"
@@ -247,11 +251,13 @@ def test_fetch_refreshes_token_once_on_401(mocker: MockerFixture, tmp_path: Path
     asyncio.run(run())
 
 
-def test_fetch_does_not_loop_when_401_persists(mocker: MockerFixture, tmp_path: Path):
+def test_fetch_does_not_loop_when_401_persists(
+    mocker: MockerFixture, tmp_path: Path, async_cm
+):
     async def run():
         on_expiry = mocker.AsyncMock(return_value="still-bad-token")
         client, session = _make_client(mocker, tmp_path, expiry_callback=on_expiry)
-        session.get.return_value = _response(mocker, 401, _UNAUTHORIZED)
+        session.get.return_value = _response(mocker, async_cm, 401, _UNAUTHORIZED)
 
         with pytest.raises(ApiError):
             await client.fetch(DummyModel, "albums/1")
@@ -264,11 +270,13 @@ def test_fetch_does_not_loop_when_401_persists(mocker: MockerFixture, tmp_path: 
     asyncio.run(run())
 
 
-def test_fetch_401_without_new_token_raises(mocker: MockerFixture, tmp_path: Path):
+def test_fetch_401_without_new_token_raises(
+    mocker: MockerFixture, tmp_path: Path, async_cm
+):
     async def run():
         on_expiry = mocker.AsyncMock(return_value=None)
         client, session = _make_client(mocker, tmp_path, expiry_callback=on_expiry)
-        session.get.return_value = _response(mocker, 401, _UNAUTHORIZED)
+        session.get.return_value = _response(mocker, async_cm, 401, _UNAUTHORIZED)
 
         with pytest.raises(ApiError):
             await client.fetch(DummyModel, "albums/1")

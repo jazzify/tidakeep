@@ -9,28 +9,6 @@ from tidakeep.core.download.runner import DownloadRunner, run_plan
 from tidakeep.core.models.cover import Cover
 from tidakeep.core.models.plan import CoverJob, M3UJob, ResourcePlan, WorkItem
 from tidakeep.core.models.settings import Config
-from tidakeep.core.models.tidal.resources import Track
-
-TRACK_ID = 77662595
-
-
-def _track() -> Track:
-    return Track.model_construct(
-        id=TRACK_ID,
-        title="Congratulations",
-        trackNumber=1,
-        volumeNumber=1,
-        version=None,
-        copyright=None,
-        bpm=None,
-        isrc="US",
-        explicit=False,
-        audioQuality="LOSSLESS",
-        artist=None,
-        artists=[],
-        album=Track.Album(id=465173294, title="Stoney", cover=None),
-        mediaMetadata=Track.MediaMetadata(tags=[]),
-    )
 
 
 def _pipeline(mocker: MockerFixture, results: list[Any]) -> Any:
@@ -40,10 +18,9 @@ def _pipeline(mocker: MockerFixture, results: list[Any]) -> Any:
 
 
 def test_run_plan_routes_item_failures_and_writes_m3u(
-    mocker: MockerFixture, tmp_path: Path
+    mocker: MockerFixture, tmp_path: Path, track
 ):
     save_m3u = mocker.patch("tidakeep.core.download.runner.save_m3u")
-    track = _track()
     failure = OSError("tagging failed")
     pipeline = _pipeline(mocker, [failure, (tmp_path / "b.flac", track)])
     plan = ResourcePlan(
@@ -68,13 +45,13 @@ def test_run_plan_routes_item_failures_and_writes_m3u(
 
 
 def test_run_plan_saves_cover_despite_item_failure(
-    mocker: MockerFixture, tmp_path: Path
+    mocker: MockerFixture, tmp_path: Path, track
 ):
     cover = Cover("uid")
     save = mocker.patch.object(cover, "save_to_directory", new=mocker.AsyncMock())
     pipeline = _pipeline(mocker, [OSError("tagging failed")])
     plan = ResourcePlan(
-        items=[WorkItem(item=_track(), file_path="a")],
+        items=[WorkItem(item=track, file_path="a")],
         cover=CoverJob(cover=cover, directory=tmp_path / "covers"),
     )
 
@@ -83,9 +60,10 @@ def test_run_plan_saves_cover_despite_item_failure(
     save.assert_awaited_once_with(path=tmp_path / "covers")
 
 
-def test_run_plan_success_writes_all_items(mocker: MockerFixture, tmp_path: Path):
+def test_run_plan_success_writes_all_items(
+    mocker: MockerFixture, tmp_path: Path, track
+):
     save_m3u = mocker.patch("tidakeep.core.download.runner.save_m3u")
-    track = _track()
     result = (tmp_path / "a.flac", track)
     pipeline = _pipeline(mocker, [result, result])
     plan = ResourcePlan(
@@ -103,12 +81,14 @@ def test_run_plan_success_writes_all_items(mocker: MockerFixture, tmp_path: Path
     assert save_m3u.call_args.kwargs["tracks_with_path"] == [result, result]
 
 
-def test_run_plan_reraises_when_sink_raises(mocker: MockerFixture, tmp_path: Path):
+def test_run_plan_reraises_when_sink_raises(
+    mocker: MockerFixture, tmp_path: Path, track
+):
     save_m3u = mocker.patch("tidakeep.core.download.runner.save_m3u")
     failure = OSError("tagging failed")
     pipeline = _pipeline(mocker, [failure])
     plan = ResourcePlan(
-        items=[WorkItem(item=_track(), file_path="a")],
+        items=[WorkItem(item=track, file_path="a")],
         m3u=M3UJob("album", "m3u/album"),
     )
 
@@ -121,7 +101,7 @@ def test_run_plan_reraises_when_sink_raises(mocker: MockerFixture, tmp_path: Pat
     save_m3u.assert_not_called()
 
 
-def test_runner_passes_sink_to_run_plan(mocker: MockerFixture, tmp_path: Path):
+def test_runner_passes_sink_to_run_plan(mocker: MockerFixture, tmp_path: Path, track):
     run_plan_mock = mocker.patch(
         "tidakeep.core.download.runner.run_plan", new=mocker.AsyncMock()
     )
@@ -133,7 +113,7 @@ def test_runner_passes_sink_to_run_plan(mocker: MockerFixture, tmp_path: Path):
         download_path=tmp_path,
         on_error=on_error,
     )
-    plan = ResourcePlan(items=[WorkItem(item=_track(), file_path="a")])
+    plan = ResourcePlan(items=[WorkItem(item=track, file_path="a")])
 
     asyncio.run(runner._execute(plan))
 
