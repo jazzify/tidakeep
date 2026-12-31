@@ -1,7 +1,9 @@
 import asyncio
 from pathlib import Path
 
+import pytest
 from pytest_mock import MockerFixture
+from support import http_error
 
 from tidakeep.core.download.transport import STREAM_TIMEOUT, stream_to_file
 
@@ -61,3 +63,21 @@ def test_stream_to_file_does_not_create_session(
     )
 
     client_session.assert_not_called()
+
+
+def test_stream_to_file_http_error_leaves_no_file(
+    mocker: MockerFixture, tmp_path: Path, async_cm
+):
+    res = mocker.Mock()
+    res.raise_for_status.side_effect = http_error(403)
+    session = mocker.Mock()
+    session.get.return_value = async_cm(res)
+
+    with pytest.raises(type(http_error(403))):
+        asyncio.run(
+            stream_to_file(
+                ["https://stream"], tmp_path / "out.flac", mocker.Mock(), session
+            )
+        )
+
+    assert list(tmp_path.iterdir()) == []

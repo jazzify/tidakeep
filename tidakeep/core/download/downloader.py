@@ -148,8 +148,10 @@ class Downloader:
                     download_path = await asyncio.to_thread(
                         convert_to_mp4, download_path
                     )
-            except (FFmpegError, OSError) as exc:
-                log.error(f"{plan.extract_flac=}, {exc=}")
+            except (FFmpegError, OSError):
+                if plan.extract_flac:
+                    plan.path.unlink(missing_ok=True)
+                raise
             result = DownloadResult(status=status, item=item, path=download_path)
             self.reporter.on_done(handle, result)
             return result

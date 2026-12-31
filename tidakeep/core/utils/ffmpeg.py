@@ -54,11 +54,13 @@ def _probe_audio_codec(source: Path) -> str:
 
 def convert_to_mp4(source: Path) -> Path:
     output_path = source.with_suffix(".mp4")
-
-    run(["ffmpeg", "-y", "-i", str(source), "-c", "copy", str(output_path)])
+    try:
+        run(["ffmpeg", "-y", "-i", str(source), "-c", "copy", str(output_path)])
+    except (FFmpegError, OSError):
+        output_path.unlink(missing_ok=True)
+        raise
 
     source.unlink()
-
     return output_path
 
 
@@ -80,7 +82,11 @@ def extract_flac(source: Path) -> Path:
     target = source.with_suffix(".flac")
     tmp = source.with_suffix(".tmp.flac")
 
-    run(["ffmpeg", "-y", "-i", str(source), "-c", "copy", str(tmp)])
+    try:
+        run(["ffmpeg", "-y", "-i", str(source), "-c", "copy", str(tmp)])
+    except (FFmpegError, OSError):
+        tmp.unlink(missing_ok=True)
+        raise
 
     tmp.replace(target)
     if source != target and source.exists():

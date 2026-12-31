@@ -32,6 +32,7 @@ async def stream_to_file(
         async with aiofiles.open(tmp_path, "wb") as f:
             for url in urls:
                 async with session.get(url, timeout=STREAM_TIMEOUT) as resp:
+                    resp.raise_for_status()
                     async for chunk in resp.content.iter_chunked(CHUNK_SIZE):
                         await f.write(chunk)
                         on_progress(len(chunk))
