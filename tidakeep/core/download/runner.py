@@ -2,9 +2,9 @@ import asyncio
 from collections.abc import Iterable
 from pathlib import Path
 
+from tidakeep.core.job import ItemJob, Job
 from tidakeep.core.models.plan import ResourcePlan
 from tidakeep.core.models.settings import M3UConfig
-from tidakeep.core.models.tidal.items import Track, Video
 from tidakeep.core.models.tidal.resources import TidalResource
 from tidakeep.core.protocols import FailureSink
 from tidakeep.core.utils.m3u import save_m3u
@@ -40,7 +40,8 @@ async def run_plan(
         return_exceptions=True,
     )
 
-    tracks_with_path: list[tuple[Path | None, Track | Video]] = []
+    items: list[ItemJob] = []
+    paths: list[Path] = []
 
     for work, result in zip(plan.items, results):
         if isinstance(result, Exception):
@@ -49,16 +50,15 @@ async def run_plan(
         if isinstance(result, BaseException):
             # KeyboardInterrupt and friends must not be swallowed
             raise result
-        tracks_with_path.append(result)
+        path, item_job = result
+        if path:
+            items.append(item_job)
+            paths.append(path)
 
-    if plan.m3u:
-        save_m3u(
-            settings=m3u_settings,
-            download_path=download_path,
-            resource_type=plan.m3u.resource_type,
-            filename=plan.m3u.filename,
-            tracks_with_path=tracks_with_path,
-        )
+    m3u = plan.m3u
+    if m3u and m3u_settings.save and m3u.resource_type in m3u_settings.allowed:
+        job = Job(items=items, m3u=download_path / m3u.filename)
+        save_m3u(job, paths)
 
     if plan.cover:
         await plan.cover.cover.save_to_directory(path=plan.cover.directory)

@@ -85,6 +85,7 @@ def setup(mocker: MockerFixture, tmp_path: Path, track: Track, media):
     video = Video.model_construct(
         id=VIDEO_ID,
         title="Old Town Road",
+        duration=1,
         trackNumber=1,
         volumeNumber=1,
         explicit=False,

@@ -68,6 +68,7 @@ class VideoAlbum(BaseModel):
 class Video(BaseModel):
     id: int
     title: str
+    duration: int
     volumeNumber: int
     trackNumber: int
     allowStreaming: bool

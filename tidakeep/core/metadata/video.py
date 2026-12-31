@@ -2,32 +2,28 @@ from pathlib import Path
 
 from mutagen.easymp4 import EasyMP4 as MutagenEasyMP4
 
-from tidakeep.core.models.tidal.items import Video
+from tidakeep.core.job import ItemJob
 
 
-def add_video_metadata(path: Path, video: Video):
+def add_video_metadata(path: Path, job: ItemJob):
+    tags = job.tags
     mutagen = MutagenEasyMP4(path)
 
-    mutagen.update(
-        {
-            "title": video.title,
-            "artist": "; ".join([artist.name.strip() for artist in video.artists]),
-        }
-    )
+    mutagen.update({"title": tags.title, "artist": "; ".join(tags.artists)})
 
-    if video.artist:
-        mutagen["albumartist"] = video.artist.name
+    if tags.album_artist:
+        mutagen["albumartist"] = tags.album_artist
 
-    if video.album:
-        mutagen["album"] = video.album.title
+    if tags.album:
+        mutagen["album"] = tags.album
 
-    if video.streamStartDate:
-        mutagen["date"] = str(video.streamStartDate)
+    if tags.date:
+        mutagen["date"] = tags.date
 
-    if video.trackNumber:
-        mutagen["tracknumber"] = str(video.trackNumber)
+    if tags.track_number:
+        mutagen["tracknumber"] = str(tags.track_number)
 
-    if video.volumeNumber:
-        mutagen["discnumber"] = str(video.volumeNumber)
+    if tags.disc_number:
+        mutagen["discnumber"] = str(tags.disc_number)
 
     mutagen.save(path)

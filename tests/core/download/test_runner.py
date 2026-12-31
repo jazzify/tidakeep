@@ -5,10 +5,19 @@ from typing import Any
 import pytest
 from pytest_mock import MockerFixture
 
+from tidakeep.core.download.build_job import build_item_job
 from tidakeep.core.download.runner import DownloadRunner, run_plan
 from tidakeep.core.models.cover import Cover
+from tidakeep.core.models.item_metadata import ItemMetadata
 from tidakeep.core.models.plan import CoverJob, M3UJob, ResourcePlan, WorkItem
-from tidakeep.core.models.settings import Config
+from tidakeep.core.models.settings import M3UConfig
+
+M3U = M3UConfig(save=True, allowed=["album"])
+
+
+def _item_job(track) -> Any:
+    track = track.model_copy(update={"duration": 1})
+    return build_item_job(track, Path("a"), "MAX", ItemMetadata())
 
 
 def _pipeline(mocker: MockerFixture, results: list[Any]) -> Any:
@@ -22,7 +31,8 @@ def test_run_plan_routes_item_failures_and_writes_m3u(
 ):
     save_m3u = mocker.patch("tidakeep.core.download.runner.save_m3u")
     failure = OSError("tagging failed")
-    pipeline = _pipeline(mocker, [failure, (tmp_path / "b.flac", track)])
+    item_job = _item_job(track)
+    pipeline = _pipeline(mocker, [failure, (tmp_path / "b.flac", item_job)])
     plan = ResourcePlan(
         items=[
             WorkItem(item=track, file_path="a"),
@@ -32,16 +42,15 @@ def test_run_plan_routes_item_failures_and_writes_m3u(
     )
     on_error = mocker.Mock()
 
-    asyncio.run(run_plan(plan, pipeline, Config().m3u, tmp_path, on_error))
+    asyncio.run(run_plan(plan, pipeline, M3U, tmp_path, on_error))
 
     exc, context = on_error.call_args.args
     assert exc is failure
     assert "Congratulations" in context
 
     save_m3u.assert_called_once()
-    assert save_m3u.call_args.kwargs["tracks_with_path"] == [
-        (tmp_path / "b.flac", track)
-    ]
+    job, paths = save_m3u.call_args.args
+    assert (job.items, paths) == ([item_job], [tmp_path / "b.flac"])
 
 
 def test_run_plan_saves_cover_despite_item_failure(
@@ -55,7 +64,7 @@ def test_run_plan_saves_cover_despite_item_failure(
         cover=CoverJob(cover=cover, directory=tmp_path / "covers"),
     )
 
-    asyncio.run(run_plan(plan, pipeline, Config().m3u, tmp_path, mocker.Mock()))
+    asyncio.run(run_plan(plan, pipeline, M3U, tmp_path, mocker.Mock()))
 
     save.assert_awaited_once_with(path=tmp_path / "covers")
 
@@ -64,7 +73,8 @@ def test_run_plan_success_writes_all_items(
     mocker: MockerFixture, tmp_path: Path, track
 ):
     save_m3u = mocker.patch("tidakeep.core.download.runner.save_m3u")
-    result = (tmp_path / "a.flac", track)
+    item_job = _item_job(track)
+    result = (tmp_path / "a.flac", item_job)
     pipeline = _pipeline(mocker, [result, result])
     plan = ResourcePlan(
         items=[
@@ -75,10 +85,11 @@ def test_run_plan_success_writes_all_items(
     )
     on_error = mocker.Mock()
 
-    asyncio.run(run_plan(plan, pipeline, Config().m3u, tmp_path, on_error))
+    asyncio.run(run_plan(plan, pipeline, M3U, tmp_path, on_error))
 
     on_error.assert_not_called()
-    assert save_m3u.call_args.kwargs["tracks_with_path"] == [result, result]
+    job, paths = save_m3u.call_args.args
+    assert (job.items, paths) == ([item_job] * 2, [tmp_path / "a.flac"] * 2)
 
 
 def test_run_plan_reraises_when_sink_raises(
@@ -96,7 +107,7 @@ def test_run_plan_reraises_when_sink_raises(
         raise exc
 
     with pytest.raises(OSError):
-        asyncio.run(run_plan(plan, pipeline, Config().m3u, tmp_path, raise_sink))
+        asyncio.run(run_plan(plan, pipeline, M3U, tmp_path, raise_sink))
 
     save_m3u.assert_not_called()
 
@@ -109,7 +120,7 @@ def test_runner_passes_sink_to_run_plan(mocker: MockerFixture, tmp_path: Path, t
     runner = DownloadRunner(
         planner=mocker.Mock(),
         pipeline=mocker.Mock(),
-        m3u_settings=Config().m3u,
+        m3u_settings=M3U,
         download_path=tmp_path,
         on_error=on_error,
     )

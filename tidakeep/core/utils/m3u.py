@@ -1,42 +1,30 @@
 from logging import getLogger
 from pathlib import Path
 
-from tidakeep.core.models.settings import M3UConfig
-from tidakeep.core.models.tidal.items import Track, Video
-from tidakeep.core.types import ChoiceResourceM3U
+from tidakeep.core.job import ItemJob, Job
 
 log = getLogger(__name__)
 
 
-def save_m3u(
-    settings: M3UConfig,
-    download_path: Path,
-    resource_type: ChoiceResourceM3U,
-    filename: str,
-    tracks_with_path: list[tuple[Path | None, Track | Video]],
-) -> None:
-    if not settings.save:
+def save_m3u(job: Job, paths: list[Path]) -> None:
+    """Write `job.m3u`, listing the tracks; `paths[i]` is the file of `job.items[i]`."""
+    if not job.m3u:
         return
 
-    if resource_type not in settings.allowed:
-        return
-
-    tracks_with_existing_paths = [
-        (path, track)
-        for (path, track) in tracks_with_path
-        if path and isinstance(track, Track)
+    tracks = [
+        (path, item)
+        for path, item in zip(paths, job.items, strict=True)
+        if item.media_type == "track"
     ]
 
-    log.debug(f"{resource_type=}, {filename=}, {len(tracks_with_existing_paths)=}")
+    log.debug(f"{job.m3u=}, {len(tracks)=}")
 
-    save_tracks_to_m3u(
-        tracks_with_path=tracks_with_existing_paths, path=download_path / filename
-    )
+    save_tracks_to_m3u(tracks_with_path=tracks, path=job.m3u)
 
 
-def save_tracks_to_m3u(tracks_with_path: list[tuple[Path, Track]], path: Path):
+def save_tracks_to_m3u(tracks_with_path: list[tuple[Path, ItemJob]], path: Path):
     """
-    tracks_with_path: [track_path, Track]
+    tracks_with_path: [track_path, ItemJob]
     path: m3u file location
     filename: name of the m3u file
     """
@@ -54,9 +42,7 @@ def save_tracks_to_m3u(tracks_with_path: list[tuple[Path, Track]], path: Path):
         with file.open("w", encoding="utf-8") as f:
             f.write("#EXTM3U\n")
             for track_path, track in tracks_with_path:
-                f.write(
-                    f"#EXTINF:{track.duration},{track.artist.name if track.artist else ''} - {track.title}\n{track_path}\n"
-                )
+                f.write(f"#EXTINF:{track.duration},{track.m3u_title}\n{track_path}\n")
 
             log.debug(f"saved m3u file as '{file}' with {len(tracks_with_path)} tracks")
 
