@@ -1,7 +1,9 @@
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
+from aiohttp import ClientResponseError
 from pytest_mock import MockerFixture
 
 from tidakeep.core.api.service import (
@@ -276,6 +278,10 @@ def test_refresh_access_token_requires_login(mocker: MockerFixture):
 # logout
 
 
+def http_error(status: int) -> ClientResponseError:
+    return ClientResponseError(request_info=MagicMock(), history=(), status=status)
+
+
 def test_logout_no_session(mocker: MockerFixture):
     service, _, device_client, _ = make(mocker)
     result = asyncio.run(service.logout())
@@ -291,20 +297,32 @@ def test_logout_clears_data(mocker: MockerFixture):
     assert store.load() == AuthData()
 
 
+@pytest.mark.parametrize("force", [False, True])
+def test_logout_unauthorized_clears_data(mocker: MockerFixture, force: bool):
+    service, store, device_client, _ = make(mocker, FULL)
+    device_client.logout_token.side_effect = http_error(401)
+
+    result = asyncio.run(service.logout(force=force))
+
+    assert result.status is LogoutStatus.LOGGED_OUT
+    assert result.error is None
+    assert store.load() == AuthData()
+
+
 def test_logout_failure_retains_without_force(mocker: MockerFixture):
     service, store, device_client, _ = make(mocker, FULL)
-    device_client.logout_token.side_effect = RuntimeError("down")
+    device_client.logout_token.side_effect = http_error(500)
 
     result = asyncio.run(service.logout())
 
     assert result.status is LogoutStatus.RETAINED
-    assert isinstance(result.error, RuntimeError)
+    assert isinstance(result.error, ClientResponseError)
     assert store.load().token == "old"
 
 
 def test_logout_failure_with_force_clears(mocker: MockerFixture):
     service, store, device_client, _ = make(mocker, FULL)
-    device_client.logout_token.side_effect = RuntimeError("down")
+    device_client.logout_token.side_effect = http_error(500)
 
     result = asyncio.run(service.logout(force=True))
     assert result.status is LogoutStatus.FORCED

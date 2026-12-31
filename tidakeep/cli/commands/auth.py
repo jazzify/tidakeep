@@ -105,7 +105,6 @@ def logout(
         ),
     ] = False,
 ):
-    # TODO: trying to logout with an expired session? :D
     result = asyncio.run(get_tidakeep().auth.logout(force=force))
 
     if result.error is not None:

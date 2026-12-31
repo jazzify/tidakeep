@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from aiohttp import ClientResponseError
 from typer.testing import CliRunner
 
 from tidakeep.cli.commands.auth import auth_command
@@ -189,6 +190,12 @@ def test_login_android_saves_token():
     assert saved.country_code == "CO"
 
 
+def http_error(status: int, message: str) -> ClientResponseError:
+    return ClientResponseError(
+        request_info=MagicMock(), history=(), status=status, message=message
+    )
+
+
 def test_logout_with_token():
     """Should clear auth data and logout token in API."""
 
@@ -214,7 +221,7 @@ def test_logout_force():
     """Should remove local token even when the API request raises an error."""
 
     device_client = device_auth_mock()
-    device_client.logout_token.side_effect = Exception("Server Down")
+    device_client.logout_token.side_effect = http_error(500, "Server Down")
     store = MemoryAuthStore(AuthData(token="fake-token"))
 
     service = AuthService(store, device_client)
@@ -223,7 +230,7 @@ def test_logout_force():
 
     device_client.logout_token.assert_called_once_with("fake-token")
     assert store.load() == AuthData()
-    assert "Logout request failed: Server Down" in result.stdout
+    assert "Logout request failed: 500, message='Server Down'" in result.stdout
     assert "Logged out" in result.stdout
     assert "The token may still be valid" in result.stdout
     assert result.exit_code == 0
@@ -231,7 +238,7 @@ def test_logout_force():
 
 def test_logout_fails_without_force():
     device_client = device_auth_mock()
-    device_client.logout_token.side_effect = Exception("Error")
+    device_client.logout_token.side_effect = http_error(500, "Error")
     store = MemoryAuthStore(AuthData(token="token"))
 
     service = AuthService(store, device_client)
@@ -241,6 +248,7 @@ def test_logout_fails_without_force():
     assert "Still logged in" in result.stdout
     assert "Use --force" in result.stdout
     assert store.load().token == "token"  # data wasn't wiped
+    assert result.exit_code == 1
 
 
 def test_refresh_not_logged_in():

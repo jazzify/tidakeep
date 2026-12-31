@@ -1,8 +1,11 @@
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum, auto
 from logging import getLogger
+
+from aiohttp import ClientResponseError
 
 from tidakeep.core.api.store import AuthStore
 from tidakeep.core.clients.auth import Authenticator
@@ -152,14 +155,16 @@ class AuthService:
 
         self._check_method(data)
 
-        error: Exception | None = None
+        error: ClientResponseError | None = None
         try:
             await self._authenticator.logout_token(data.token)
-        except Exception as e:  # noqa: BLE001 - revoking is best effort
+        except ClientResponseError as e:
             log.debug(f"logout request failed: {e}")
             error = e
 
-        if error is None:
+        if error is None or (
+            isinstance(error, ClientResponseError) and error.status == 401
+        ):
             self.store.save(AuthData())
             return LogoutResult(LogoutStatus.LOGGED_OUT)
 
